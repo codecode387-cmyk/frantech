@@ -11,7 +11,7 @@
 <header id="hdr"></header>
 <main class="pt-16 pb-28 px-margin"><div class="flex flex-col w-full pt-4 gap-5">
   <div class="rise w-full bg-surface-container-lowest rounded-xl p-5 shadow-[0_4px_20px_-2px_rgba(15,23,42,0.05)] flex flex-col items-center text-center" style="--i:0">
-    <div class="relative mb-3"><div id="av" class="w-24 h-24 rounded-full bg-primary-container text-on-primary flex items-center justify-center font-headline-xl text-headline-xl shadow-sm"></div><div id="avBadge" class="hidden absolute bottom-0 right-1 w-7 h-7 rounded-full bg-secondary text-on-secondary items-center justify-center shadow-md pop"><span class="material-symbols-outlined text-[16px]" style="font-variation-settings:'FILL' 1">verified</span></div></div>
+    <div class="relative mb-3"><a href="settings.html" aria-label="Change photo" id="av" class="w-24 h-24 rounded-full overflow-hidden bg-primary-container text-on-primary flex items-center justify-center font-headline-xl text-headline-xl shadow-sm"></a><div id="avBadge" class="hidden absolute bottom-0 right-1 w-7 h-7 rounded-full bg-secondary text-on-secondary items-center justify-center shadow-md pop"><span class="material-symbols-outlined text-[16px]" style="font-variation-settings:'FILL' 1">verified</span></div></div>
     <div class="flex items-center gap-1.5 mb-1"><h2 id="nm" class="font-headline-md text-headline-md"></h2><span id="tier" class="px-2 py-0.5 rounded-full font-label-sm text-label-sm"></span></div>
     <div class="flex flex-col items-center gap-1 text-on-surface-variant font-body-sm text-body-sm mt-1"><div id="ph" class="flex items-center gap-1.5"></div><div class="flex items-center gap-1.5"><span class="material-symbols-outlined text-[15px] text-tertiary">mail</span><span id="em"></span></div></div>
   </div>
@@ -24,24 +24,32 @@
   </div>
 
   <div class="rise flex flex-col gap-2" style="--i:3">
+    <h3 class="font-headline-sm text-headline-sm px-1">Account</h3>
+    <div class="w-full bg-surface-container-lowest rounded-xl shadow-[0_4px_20px_-2px_rgba(15,23,42,0.05)] overflow-hidden">
+      <a href="settings.html" class="w-full px-4 py-3.5 flex items-center justify-between hover:bg-surface-container-low"><div class="flex items-center gap-3"><div class="w-9 h-9 rounded-lg bg-surface-container-high text-primary flex items-center justify-center"><span class="material-symbols-outlined text-[20px]">settings</span></div><div class="flex flex-col"><span class="font-body-lg text-body-lg">Settings</span><span class="font-label-sm text-label-sm text-on-surface-variant">Photo, address, appearance, notifications</span></div></div><span class="material-symbols-outlined text-[20px] text-outline-variant">chevron_right</span></a>
+      <button id="help" class="w-full px-4 py-3.5 flex items-center justify-between hover:bg-surface-container-low text-left" type="button"><div class="flex items-center gap-3"><div class="w-9 h-9 rounded-lg bg-surface-container-high text-primary flex items-center justify-center"><span class="material-symbols-outlined text-[20px]">support_agent</span></div><div class="flex flex-col"><span class="font-body-lg text-body-lg">Help &amp; support</span><span class="font-label-sm text-label-sm text-on-surface-variant">Chat with our AI assistant</span></div></div><span class="material-symbols-outlined text-[20px] text-outline-variant">chevron_right</span></button>
+    </div>
+  </div>
+
+  <div class="rise flex flex-col gap-2" style="--i:4">
     <h3 class="font-headline-sm text-headline-sm px-1">Security</h3>
     <div class="w-full bg-surface-container-lowest rounded-xl shadow-[0_4px_20px_-2px_rgba(15,23,42,0.05)] overflow-hidden">
       <a id="adminRow" href="admin.html" class="hidden w-full px-4 py-3.5 items-center justify-between hover:bg-surface-container-low"><div class="flex items-center gap-3"><div class="w-9 h-9 rounded-lg bg-surface-container-high text-primary flex items-center justify-center"><span class="material-symbols-outlined text-[20px]">admin_panel_settings</span></div><span class="font-body-lg text-body-lg">Admin panel</span></div><span class="material-symbols-outlined text-[20px] text-outline-variant">chevron_right</span></a>
       <div id="bioRow" class="hidden px-4 py-3.5 items-center justify-between"><div class="flex items-center gap-3"><div class="w-9 h-9 rounded-lg bg-surface-container-high text-primary flex items-center justify-center"><span class="material-symbols-outlined text-[20px]">fingerprint</span></div><div class="flex flex-col"><span class="font-body-lg text-body-lg">Face ID / fingerprint</span><span class="font-label-sm text-label-sm text-on-surface-variant">Unlock the app without a password</span></div></div>
-        <button id="bioSw" role="switch" aria-checked="false" class="w-12 h-6 rounded-full bg-surface-container-highest p-0.5 flex items-center transition-colors" type="button"><div id="bioKnob" class="w-5 h-5 rounded-full bg-surface-container-lowest shadow-sm transition-transform"></div></button></div>
+        <button id="bioSw" role="switch" aria-checked="false" class="w-12 h-6 rounded-full bg-surface-container-highest p-0.5 flex items-center transition-colors" type="button"><div id="bioKnob" class="w-5 h-5 rounded-full bg-white shadow-sm transition-transform"></div></button></div>
       <button id="lock" class="hidden w-full px-4 py-3.5 items-center justify-between hover:bg-surface-container-low text-left" type="button"><div class="flex items-center gap-3"><div class="w-9 h-9 rounded-lg bg-surface-container-high text-primary flex items-center justify-center"><span class="material-symbols-outlined text-[20px]">lock</span></div><span class="font-body-lg text-body-lg">Lock app</span></div><span class="material-symbols-outlined text-[20px] text-outline-variant">chevron_right</span></button>
       <button id="out" class="w-full px-4 py-3.5 flex items-center justify-between hover:bg-error-container/20 text-left" type="button"><div class="flex items-center gap-3"><div class="w-9 h-9 rounded-lg bg-error-container text-error flex items-center justify-center"><span class="material-symbols-outlined text-[20px]">logout</span></div><span class="font-body-lg text-body-lg text-error font-medium">Log out</span></div><span class="material-symbols-outlined text-[20px] text-error">chevron_right</span></button>
     </div>
   </div>
 
-  <div class="rise w-full py-3 flex flex-col items-center text-center gap-1" style="--i:4"><div class="flex items-center gap-1.5 text-primary"><span class="material-symbols-outlined text-[20px]">diversity_3</span><span class="font-headline-sm text-headline-sm font-bold">Frantech Ajo</span></div><p class="font-body-sm text-body-sm text-on-surface-variant">Together We Contribute For A Better Tomorrow</p></div>
+  <div class="rise w-full py-3 flex flex-col items-center text-center gap-1" style="--i:5"><div class="flex items-center gap-1.5 text-primary"><span class="material-symbols-outlined text-[20px]">diversity_3</span><span class="font-headline-sm text-headline-sm font-bold">Frantech Ajo</span></div><p class="font-body-sm text-body-sm text-on-surface-variant">Together We Contribute For A Better Tomorrow</p></div>
 </div></main>
 <nav id="nav"></nav>
 <script>
 (async()=>{
   const {profile,user}=await App.init({title:'Profile',active:'profile'});
   const $=id=>document.getElementById(id), k=profile.kyc_status;
-  $('av').textContent=App.initials(profile.full_name);$('nm').textContent=profile.full_name;$('em').textContent=profile.email||user.email;
+  $('av').innerHTML=App.avatarHTML(profile);$('nm').textContent=profile.full_name;$('em').textContent=profile.email||user.email;
   $('ph').innerHTML=profile.phone?'<span class="material-symbols-outlined text-[15px] text-primary">phone_iphone</span><span>'+App.esc(profile.phone)+'</span>':'';
   const t=$('tier');
   if(k==='verified'){t.textContent='Verified';t.className='px-2 py-0.5 rounded-full bg-secondary-fixed text-on-secondary-fixed font-label-sm text-label-sm';$('avBadge').classList.remove('hidden');$('avBadge').classList.add('flex')}
@@ -52,6 +60,7 @@
   else kc.innerHTML='<a href="kyc.html" class="press block w-full bg-gradient-to-r from-primary to-primary-container text-on-primary rounded-xl p-4 shadow-[0_10px_25px_-4px_rgba(0,82,255,0.22)]"><div class="flex items-center gap-3"><span class="material-symbols-outlined text-[28px] text-secondary-fixed">'+(k==='pending'?'hourglass_top':'verified_user')+'</span><div class="flex-1"><p class="font-headline-sm text-headline-sm">'+(k==='pending'?'Verification under review':'Verify your identity')+'</p><p class="font-body-sm text-body-sm text-on-primary-container">'+(k==='pending'?'Tap to check the status.':'Add your NIN or BVN to join bigger pools.')+'</p></div><span class="material-symbols-outlined">arrow_forward</span></div></a>';
 
   if(profile.is_admin){$('adminRow').classList.remove('hidden');$('adminRow').classList.add('flex')}
+  $('help').onclick=()=>App.openSupport();
   // Stats
   sb.rpc('groups_overview').then(({data})=>{const mine=(data||[]).filter(g=>g.joined&&g.status!=='completed');App.count($('sGroups'),mine.length);App.count($('sMonthly'),mine.reduce((s,g)=>s+Number(g.contribution_amount),0),App.money)});
 
