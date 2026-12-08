@@ -21,7 +21,7 @@
   const {profile,user}=await App.init({title:'Admin',active:'profile'});
   if(!profile.is_admin){location.replace('dashboard.html');return}
   const $=id=>document.getElementById(id), body=$('body');
-  let tab='groups',filter='submitted',kfilter='pending',D={groups:[],members:[],accts:[],contribs:[],payouts:[],kycs:[],kycErr:null},openMembers={},showForm=false,freq='weekly';
+  let tab='groups',filter='submitted',kfilter='pending',D={groups:[],members:[],accts:[],contribs:[],payouts:[],kycs:[],kycErr:null,threads:[],chatErr:null},openMembers={},showForm=false,freq='weekly',openThread=null,poll=null;
   const inp='class="w-full h-12 px-4 rounded-xl bg-surface-container-low text-on-surface font-body-md text-body-md outline-none focus:ring-2 focus:ring-primary-container"';
   const ta='class="w-full px-4 py-3 rounded-xl bg-surface-container-low text-on-surface font-body-md text-body-md outline-none focus:ring-2 focus:ring-primary-container resize-none" rows="3"';
   const gname=id=>(D.groups.find(g=>g.id===id)||{}).title||'Group';
@@ -29,18 +29,19 @@
   const card='rounded-xl bg-surface-container-lowest p-space-md shadow-[0_4px_20px_-2px_rgba(15,23,42,0.05)]';
 
   async function load(){
-    const [g,m,a,c,p,k]=await Promise.all([sb.from('groups').select('*').order('created_at',{ascending:false}),sb.from('group_members').select('*').order('slot'),sb.from('group_accounts').select('*'),sb.from('contributions').select('*').order('submitted_at',{ascending:false}),sb.from('payouts').select('*'),sb.rpc('admin_kyc_list')]);
+    const [g,m,a,c,p,k,th]=await Promise.all([sb.from('groups').select('*').order('created_at',{ascending:false}),sb.from('group_members').select('*').order('slot'),sb.from('group_accounts').select('*'),sb.from('contributions').select('*').order('submitted_at',{ascending:false}),sb.from('payouts').select('*'),sb.rpc('admin_kyc_list'),sb.rpc('support_admin_threads')]);
     if(g.error){body.innerHTML='<div class="rounded-xl bg-error-container text-on-error-container p-4 font-body-md text-body-md">Run admin-setup.sql in Supabase first.<br>'+App.esc(g.error.message)+'</div>';return}
-    D={groups:g.data||[],members:m.data||[],accts:a.data||[],contribs:c.data||[],payouts:p.data||[],kycs:k.error?[]:(k.data||[]),kycErr:k.error?k.error.message:null};
+    D={groups:g.data||[],members:m.data||[],accts:a.data||[],contribs:c.data||[],payouts:p.data||[],kycs:k.error?[]:(k.data||[]),kycErr:k.error?k.error.message:null,threads:th.error?[]:(th.data||[]),chatErr:th.error?th.error.message:null};
     draw();
   }
   function tabs(){
-    const pend=D.contribs.filter(c=>c.status==='submitted').length,ids=D.kycs.filter(c=>c.status==='pending').length;
+    const pend=D.contribs.filter(c=>c.status==='submitted').length,ids=D.kycs.filter(c=>c.status==='pending').length,chats=D.threads.filter(t=>t.admin_unread>0).length;
     const badge=n=>n?' <span class="inline-flex items-center justify-center min-w-[16px] h-4 px-1 rounded-full bg-error text-on-error text-[10px] align-middle">'+n+'</span>':'';
-    $('tabs').innerHTML=[['groups','Groups',0],['ids','IDs',ids],['receipts','Receipts',pend],['payouts','Payouts',0]].map(([k,l,n])=>'<button data-t="'+k+'" class="flex-1 py-2 rounded-full font-label-md text-label-md transition-all '+(tab===k?'bg-primary text-on-primary shadow-sm':'text-on-surface-variant')+'" type="button">'+l+badge(n)+'</button>').join('');
+    $('tabs').innerHTML=[['groups','Groups',0],['ids','IDs',ids],['receipts','Receipts',pend],['payouts','Payouts',0],['chats','Chats',chats]].map(([k,l,n])=>'<button data-t="'+k+'" class="flex-1 min-w-0 px-1 py-2 rounded-full font-label-md text-label-md transition-all '+(tab===k?'bg-primary text-on-primary shadow-sm':'text-on-surface-variant')+'" type="button">'+l+badge(n)+'</button>').join('');
     $('tabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;draw()});
   }
-  const draw=()=>{tabs();({groups:drawGroups,ids:drawIds,receipts:drawReceipts,payouts:drawPayouts})[tab]()};
+  const stopPoll=()=>{clearInterval(poll);poll=null};
+  const draw=()=>{stopPoll();tabs();({groups:drawGroups,ids:drawIds,receipts:drawReceipts,payouts:drawPayouts,chats:drawChats})[tab]()};
 
   // ---------------- Groups ----------------
   function drawGroups(){
@@ -134,6 +135,46 @@
     App.toast(ok?'Member approved. They can now join any group.':'Rejected. The member was notified.');load();
   }
 
+  // ---------------- Chats (members who tapped "Talk to a real person") ----------------
+  function paintThreads(){
+    if(tab!=='chats'||openThread)return;
+    const rows=D.threads;
+    body.innerHTML=rows.length?rows.map(t=>'<button data-th="'+t.thread_id+'" class="press text-left '+card+' flex items-center gap-3 w-full" type="button"><div class="w-11 h-11 rounded-full bg-primary-fixed text-primary flex items-center justify-center font-label-lg text-label-lg shrink-0">'+App.esc(App.initials(t.full_name||'?'))+'</div><div class="min-w-0 flex-1"><div class="flex items-center justify-between gap-2"><p class="font-label-lg text-label-lg truncate">'+App.esc(t.full_name||'Member')+'</p><span class="font-label-sm text-label-sm text-on-surface-variant shrink-0">'+App.ago(t.last_at)+'</span></div><p class="font-body-sm text-body-sm text-on-surface-variant truncate">'+App.esc(t.last_message||'')+'</p></div>'+(t.admin_unread>0?'<span class="min-w-[20px] h-5 px-1.5 rounded-full bg-error text-on-error font-label-sm text-label-sm flex items-center justify-center">'+t.admin_unread+'</span>':(t.status==='closed'?'<span class="font-label-sm text-label-sm text-outline">Closed</span>':''))+'</button>').join(''):'<div class="rise '+card+' text-center py-8"><span class="material-symbols-outlined text-outline text-[36px]">forum</span><p class="font-headline-sm text-headline-sm mt-2">No chats yet</p><p class="font-body-sm text-body-sm text-on-surface-variant">When a member taps "Talk to a real person", their chat appears here.</p></div>';
+    body.querySelectorAll('[data-th]').forEach(b=>b.onclick=()=>{openThread=D.threads.find(x=>x.thread_id===b.dataset.th);drawChats()});
+  }
+  async function refreshThreads(){const {data,error}=await sb.rpc('support_admin_threads');if(error||!data)return;D.threads=data;tabs();paintThreads()}
+  function drawChats(){
+    stopPoll();
+    if(D.chatErr){body.innerHTML='<div class="rounded-xl bg-error-container text-on-error-container p-4 font-body-md text-body-md">Run support-chat-setup.sql in Supabase first.<br><span class="font-body-sm text-body-sm">'+App.esc(D.chatErr)+'</span></div>';return}
+    if(openThread)return drawThread();
+    paintThreads();poll=setInterval(refreshThreads,6000);
+  }
+  function drawThread(){
+    const t=openThread;let key='',closed=t.status==='closed';
+    body.innerHTML='<div class="flex items-center gap-2"><button id="tb" class="press w-10 h-10 rounded-full bg-surface-container-lowest flex items-center justify-center shrink-0" type="button" aria-label="Back"><span class="material-symbols-outlined">arrow_back</span></button><div class="min-w-0 flex-1"><p class="font-label-lg text-label-lg truncate">'+App.esc(t.full_name||'Member')+'</p><p class="font-body-sm text-body-sm text-on-surface-variant truncate">'+App.esc(t.phone||'')+'</p></div><button id="tc" class="press px-3.5 py-2 rounded-full bg-surface-container-low text-on-surface-variant font-label-md text-label-md" type="button"></button></div>'+
+      '<div id="tm" class="rounded-xl bg-surface-container-lowest p-3 h-[52vh] overflow-y-auto flex flex-col gap-2"></div>'+
+      '<div class="flex items-center gap-2"><input id="ti" maxlength="1000" autocomplete="off" placeholder="Type your reply…" class="flex-1 h-12 px-4 rounded-full bg-surface-container-lowest text-on-surface text-[16px] outline-none focus:ring-2 focus:ring-primary-container"/><button id="ts" aria-label="Send" class="press w-12 h-12 rounded-full bg-primary-container text-on-primary flex items-center justify-center" type="button"><span class="material-symbols-outlined text-[22px]">send</span></button></div>';
+    const paintClose=()=>{$('tc').textContent=closed?'Reopen':'Close chat'};paintClose();
+    const paint=async()=>{
+      const {data,error}=await sb.rpc('support_admin_messages',{p_thread:t.thread_id});
+      if(error||!$('tm'))return;
+      const k=data.length+':'+(data.length?data[data.length-1].id:'');
+      if(k===key)return;key=k;
+      $('tm').innerHTML=data.length?data.map(m=>'<div class="'+(m.sender==='admin'?'self-end rounded-br-md bg-primary-container text-on-primary':'self-start rounded-bl-md bg-surface-container-low text-on-surface')+' max-w-[85%] rounded-2xl px-3.5 py-2 font-body-md text-body-md"><span class="whitespace-pre-line break-words">'+App.esc(m.body)+'</span><span class="block font-label-sm text-label-sm opacity-60 mt-0.5">'+App.ago(m.created_at)+'</span></div>').join(''):'<p class="m-auto font-body-sm text-body-sm text-on-surface-variant">No messages yet.</p>';
+      $('tm').scrollTop=$('tm').scrollHeight;
+      const th=D.threads.find(x=>x.thread_id===t.thread_id);if(th)th.admin_unread=0;tabs();
+    };
+    const send=async()=>{const v=$('ti').value.trim();if(!v)return;$('ti').value='';
+      const {error}=await sb.rpc('support_admin_reply',{p_thread:t.thread_id,p_body:v});
+      if(error){$('ti').value=v;return App.toast(error.message,false)}
+      closed=false;t.status='open';paintClose();key='';paint()};
+    $('ts').onclick=send;$('ti').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();send()}};
+    $('tc').onclick=async()=>{const st=closed?'open':'closed';const {error}=await sb.rpc('support_admin_set_status',{p_thread:t.thread_id,p_status:st});
+      if(error)return App.toast(error.message,false);closed=!closed;t.status=st;paintClose();App.toast(closed?'Chat closed.':'Chat reopened.')};
+    $('tb').onclick=()=>{stopPoll();openThread=null;drawChats();refreshThreads()};
+    paint();poll=setInterval(paint,3000);
+  }
+
   // ---------------- Receipts ----------------
   async function drawReceipts(){
     const rows=D.contribs.filter(c=>c.status===filter);
@@ -187,6 +228,7 @@
       error?(App.toast(error.message,false),b.disabled=false):(App.toast('Payout recorded. The member was notified.'),load());
     });
   }
+  if(location.hash==='#chats')tab='chats';
   load();
 })();
 </script></body></html>
