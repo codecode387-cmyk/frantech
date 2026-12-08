@@ -10,7 +10,7 @@
 <body class="invisible bg-surface font-body-md text-on-surface antialiased min-h-screen">
 <header id="hdr"></header>
 <main class="pt-16 pb-28 px-margin"><div class="flex flex-col gap-space-md pt-3">
-  <div class="rise" style="--i:0"><span class="font-label-sm text-label-sm uppercase tracking-wider text-primary font-semibold">Admin</span><h1 class="font-headline-md text-headline-md">Manage groups &amp; payments</h1></div>
+  <div class="rise" style="--i:0"><span class="font-label-sm text-label-sm uppercase tracking-wider text-primary font-semibold">Admin</span><h1 class="font-headline-md text-headline-md">Manage groups, IDs &amp; payments</h1></div>
   <div id="tabs" class="rise w-full bg-surface-container-low p-1 rounded-full flex" style="--i:1"></div>
   <div id="body" class="flex flex-col gap-space-sm"></div>
 </div></main>
@@ -21,30 +21,35 @@
   const {profile,user}=await App.init({title:'Admin',active:'profile'});
   if(!profile.is_admin){location.replace('dashboard.html');return}
   const $=id=>document.getElementById(id), body=$('body');
-  let tab='groups',filter='submitted',D={groups:[],members:[],accts:[],contribs:[],payouts:[]},openMembers={},showForm=false,freq='weekly';
-  const inp='class="w-full h-12 px-4 rounded-xl bg-surface-container-low font-body-md text-body-md outline-none focus:ring-2 focus:ring-primary-container"';
+  let tab='groups',filter='submitted',kfilter='pending',D={groups:[],members:[],accts:[],contribs:[],payouts:[],kycs:[],kycErr:null},openMembers={},showForm=false,freq='weekly';
+  const inp='class="w-full h-12 px-4 rounded-xl bg-surface-container-low text-on-surface font-body-md text-body-md outline-none focus:ring-2 focus:ring-primary-container"';
+  const ta='class="w-full px-4 py-3 rounded-xl bg-surface-container-low text-on-surface font-body-md text-body-md outline-none focus:ring-2 focus:ring-primary-container resize-none" rows="3"';
   const gname=id=>(D.groups.find(g=>g.id===id)||{}).title||'Group';
   const mname=(gid,uid)=>(D.members.find(m=>m.group_id===gid&&m.user_id===uid)||{}).full_name||'Member';
   const card='rounded-xl bg-surface-container-lowest p-space-md shadow-[0_4px_20px_-2px_rgba(15,23,42,0.05)]';
 
   async function load(){
-    const [g,m,a,c,p]=await Promise.all([sb.from('groups').select('*').order('created_at',{ascending:false}),sb.from('group_members').select('*').order('slot'),sb.from('group_accounts').select('*'),sb.from('contributions').select('*').order('submitted_at',{ascending:false}),sb.from('payouts').select('*')]);
+    const [g,m,a,c,p,k]=await Promise.all([sb.from('groups').select('*').order('created_at',{ascending:false}),sb.from('group_members').select('*').order('slot'),sb.from('group_accounts').select('*'),sb.from('contributions').select('*').order('submitted_at',{ascending:false}),sb.from('payouts').select('*'),sb.rpc('admin_kyc_list')]);
     if(g.error){body.innerHTML='<div class="rounded-xl bg-error-container text-on-error-container p-4 font-body-md text-body-md">Run admin-setup.sql in Supabase first.<br>'+App.esc(g.error.message)+'</div>';return}
-    D={groups:g.data||[],members:m.data||[],accts:a.data||[],contribs:c.data||[],payouts:p.data||[]};
+    D={groups:g.data||[],members:m.data||[],accts:a.data||[],contribs:c.data||[],payouts:p.data||[],kycs:k.error?[]:(k.data||[]),kycErr:k.error?k.error.message:null};
     draw();
   }
   function tabs(){
-    const pend=D.contribs.filter(c=>c.status==='submitted').length;
-    $('tabs').innerHTML=[['groups','Groups'],['receipts','Receipts'+(pend?' ('+pend+')':'')],['payouts','Payouts']].map(([k,l])=>'<button data-t="'+k+'" class="flex-1 py-2 rounded-full font-label-md text-label-md transition-all '+(tab===k?'bg-primary text-on-primary shadow-sm':'text-on-surface-variant')+'" type="button">'+l+'</button>').join('');
+    const pend=D.contribs.filter(c=>c.status==='submitted').length,ids=D.kycs.filter(c=>c.status==='pending').length;
+    const badge=n=>n?' <span class="inline-flex items-center justify-center min-w-[16px] h-4 px-1 rounded-full bg-error text-on-error text-[10px] align-middle">'+n+'</span>':'';
+    $('tabs').innerHTML=[['groups','Groups',0],['ids','IDs',ids],['receipts','Receipts',pend],['payouts','Payouts',0]].map(([k,l,n])=>'<button data-t="'+k+'" class="flex-1 py-2 rounded-full font-label-md text-label-md transition-all '+(tab===k?'bg-primary text-on-primary shadow-sm':'text-on-surface-variant')+'" type="button">'+l+badge(n)+'</button>').join('');
     $('tabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;draw()});
   }
-  const draw=()=>{tabs();({groups:drawGroups,receipts:drawReceipts,payouts:drawPayouts})[tab]()};
+  const draw=()=>{tabs();({groups:drawGroups,ids:drawIds,receipts:drawReceipts,payouts:drawPayouts})[tab]()};
 
   // ---------------- Groups ----------------
   function drawGroups(){
     let h='<button id="nf" class="press w-full h-12 rounded-full '+(showForm?'bg-surface-container-high text-on-surface':'bg-primary-container text-on-primary')+' font-label-lg text-label-lg flex items-center justify-center gap-2" type="button"><span class="material-symbols-outlined text-[20px]">'+(showForm?'close':'add')+'</span>'+(showForm?'Cancel':'Post a new group')+'</button>';
-    if(showForm)h+='<form id="gf" class="rise '+card+' flex flex-col gap-3" novalidate><div><label class="font-label-md text-label-md block mb-1">Group name</label><input id="gt" '+inp+' placeholder="e.g. Weekly Ajo – 10 people"/></div>'+
+    if(showForm)h+='<form id="gf" class="rise '+card+' flex flex-col gap-3" novalidate><p class="font-label-lg text-label-lg">Group information</p><div><label class="font-label-md text-label-md block mb-1">Group name</label><input id="gt" '+inp+' placeholder="e.g. Weekly Ajo – 10 people"/></div>'+
+      '<div><label class="font-label-md text-label-md block mb-1">About this group (members will read this)</label><textarea id="gd" '+ta+' maxlength="2000" placeholder="e.g. A weekly savings circle for market women in Ikeja. Everyone pays every Friday. Members are people we know and trust."></textarea></div>'+
+      '<div><label class="font-label-md text-label-md block mb-1">Rules &amp; details (optional)</label><textarea id="gr" '+ta+' maxlength="2000" placeholder="e.g. Pay before 6pm on the due date. Late payment is not allowed. Upload a clear receipt every time."></textarea></div>'+
       '<div><label class="font-label-md text-label-md block mb-1">Category</label><select id="gc" '+inp+'><option value="family">Family</option><option value="business">Business</option><option value="land">Land</option><option value="education">Education</option><option value="travel">Travel</option><option value="other">Other</option></select></div>'+
+      '<p class="font-label-lg text-label-lg pt-1">Contributions</p>'+
       '<div><label class="font-label-md text-label-md block mb-1">Contribution amount (₦)</label><input id="ga" '+inp+' inputmode="numeric" placeholder="e.g. 10000"/></div>'+
       '<div><label class="font-label-md text-label-md block mb-1">How often do members pay?</label><div class="relative grid grid-cols-2 p-1 rounded-full bg-surface-container-low"><div id="fp" class="absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-full bg-primary-container shadow transition-transform duration-300"></div><button type="button" data-f="weekly" class="relative z-10 py-2 font-label-md text-label-md">Weekly</button><button type="button" data-f="monthly" class="relative z-10 py-2 font-label-md text-label-md">Monthly</button></div></div>'+
       '<div><label class="font-label-md text-label-md block mb-1">Number of members</label><input id="gm" '+inp+' inputmode="numeric" placeholder="e.g. 10"/><p id="gh" class="font-body-sm text-body-sm text-on-surface-variant mt-1"></p></div>'+
@@ -55,6 +60,7 @@
       const mem=D.members.filter(m=>m.group_id===g.id),ac=D.accts.find(a=>a.group_id===g.id),full=mem.length>=g.max_members;
       const badge={open:['Open','bg-secondary-fixed/40 text-secondary'],active:['Running','bg-primary-fixed text-primary'],completed:['Completed','bg-surface-container-high text-on-surface-variant']}[g.status];
       return '<div class="rise '+card+'" style="--i:'+Math.min(i,6)+'"><div class="flex items-start justify-between gap-2"><div class="min-w-0"><h3 class="font-headline-sm text-headline-sm truncate">'+App.esc(g.title)+'</h3><p class="font-body-sm text-body-sm text-on-surface-variant">'+App.money(g.contribution_amount)+' per '+App.per(g)+' · '+mem.length+'/'+g.max_members+' joined</p></div><span class="px-2.5 py-1 rounded-full font-label-sm text-label-sm font-semibold '+badge[1]+'">'+badge[0]+'</span></div>'+
+        (g.description?'<p class="font-body-sm text-body-sm text-on-surface-variant mt-2 line-clamp-2">'+App.esc(g.description)+'</p>':'')+
         (ac?'<p class="font-body-sm text-body-sm text-on-surface-variant mt-2">Pay to: <strong class="text-on-surface">'+App.esc(ac.bank_name)+' · '+App.esc(ac.account_number)+' · '+App.esc(ac.account_name)+'</strong></p>':'')+
         (g.start_date?'<p class="font-body-sm text-body-sm text-on-surface-variant">Started '+App.fmtDate(new Date(g.start_date+'T00:00:00'))+'</p>':'')+
         '<div class="flex flex-wrap gap-2 mt-3"><button data-mem="'+g.id+'" class="press px-3.5 py-2 rounded-full bg-surface-container-low text-primary font-label-md text-label-md" type="button">'+(openMembers[g.id]?'Hide members':'Members ('+mem.length+')')+'</button>'+
@@ -80,9 +86,10 @@
     const hint=()=>{const a=+$('ga').value.replace(/\D/g,''),n=+$('gm').value;$('gh').textContent=(a&&n>1)?'Runs for '+n+' '+(freq==='weekly'?'weeks':'months')+'. Each member receives '+App.money(a*n)+' on their turn.':''};
     $('ga').oninput=hint;$('gm').oninput=hint;$('gn').oninput=e=>e.target.value=e.target.value.replace(/\D/g,'').slice(0,10);
     $('gs').onclick=async()=>{
-      const t=$('gt').value.trim(),a=+$('ga').value.replace(/\D/g,''),n=+$('gm').value,b=$('gb').value.trim(),an=$('gn').value,anm=$('gan').value.trim(),e=$('ge');
+      const t=$('gt').value.trim(),d=$('gd').value.trim(),ru=$('gr').value.trim(),a=+$('ga').value.replace(/\D/g,''),n=+$('gm').value,b=$('gb').value.trim(),an=$('gn').value,anm=$('gan').value.trim(),e=$('ge');
       const bad=x=>{e.textContent=x;const f=$('gf');f.classList.remove('shake');void f.offsetWidth;f.classList.add('shake')};
-      if(t.length<3)return bad('Enter a group name.');if(!a)return bad('Enter the contribution amount.');
+      if(t.length<3)return bad('Enter a group name.');if(d.length<10)return bad('Write a short description so members know what the group is about.');
+      if(!a)return bad('Enter the contribution amount.');
       if(!(n>=2&&n<=60))return bad('Members must be between 2 and 60.');if(b.length<2)return bad('Enter the bank.');
       if(!/^\d{10}$/.test(an))return bad('Account number must be 10 digits.');if(anm.length<2)return bad('Enter the account name.');
       const s=$('gs');s.disabled=true;s.textContent='Posting…';e.textContent='';
@@ -90,8 +97,41 @@
       if(r.error){s.disabled=false;s.textContent='Post group';return bad(r.error.message)}
       const r2=await sb.from('group_accounts').insert({group_id:r.data.id,bank_name:b,account_number:an,account_name:anm});
       if(r2.error){await sb.from('groups').delete().eq('id',r.data.id);s.disabled=false;s.textContent='Post group';return bad(r2.error.message)}
-      showForm=false;App.toast('Group posted. Members can now see it.');load();
+      const r3=await sb.rpc('admin_set_group_info',{p_group:r.data.id,p_description:d,p_rules:ru});
+      showForm=false;
+      r3.error?App.toast('Group posted, but the details were not saved: '+r3.error.message,false):App.toast('Group posted. Members can now see it.');
+      load();
     };
+  }
+
+  // ---------------- ID checks ----------------
+  async function drawIds(){
+    if(D.kycErr){body.innerHTML='<div class="rounded-xl bg-error-container text-on-error-container p-4 font-body-md text-body-md">Run kyc-and-groups-setup.sql in Supabase first.<br><span class="font-body-sm text-body-sm">'+App.esc(D.kycErr)+'</span></div>';return}
+    const rows=D.kycs.filter(c=>c.status===kfilter);
+    let h='<div class="flex gap-2">'+[['pending','Pending'],['approved','Approved'],['rejected','Rejected']].map(([k,l])=>'<button data-kf="'+k+'" class="press px-4 py-2 rounded-full font-label-md text-label-md '+(kfilter===k?'bg-primary-container text-on-primary':'bg-surface-container-lowest text-on-surface-variant')+'" type="button">'+l+' ('+D.kycs.filter(c=>c.status===k).length+')</button>').join('')+'</div>';
+    h+=rows.length?rows.map((c,i)=>'<div class="rise '+card+'" style="--i:'+Math.min(i,6)+'">'+
+      '<div class="flex items-start justify-between gap-2"><div class="min-w-0"><p class="font-label-lg text-label-lg truncate">'+App.esc(c.full_name||'Member')+'</p><p class="font-body-sm text-body-sm text-on-surface-variant truncate">'+App.esc([c.phone,c.email].filter(Boolean).join(' · '))+'</p></div><span class="font-label-sm text-label-sm text-on-surface-variant shrink-0">'+App.ago(c.submitted_at)+'</span></div>'+
+      '<div class="mt-2 rounded-lg bg-surface-container-low p-2.5 flex items-center justify-between"><div><p class="font-label-sm text-label-sm text-on-surface-variant">'+(c.id_type==='bvn'?'BVN':'NIN')+' entered</p><p class="font-headline-sm text-headline-sm tracking-widest">'+App.esc(c.id_number)+'</p></div><button data-cpn="'+App.esc(c.id_number)+'" class="press text-primary" type="button" aria-label="Copy number"><span class="material-symbols-outlined text-[20px]">content_copy</span></button></div>'+
+      '<div class="grid grid-cols-2 gap-2 mt-2">'+['front','back'].map(s=>'<button data-kv="'+c.id+':'+s+'" class="press relative aspect-[1.6/1] rounded-lg bg-surface-container overflow-hidden flex items-center justify-center text-outline" type="button"><span id="k-'+c.id+'-'+s+'" class="material-symbols-outlined text-[28px]">image</span><span class="absolute left-1.5 bottom-1.5 px-1.5 py-0.5 rounded bg-black/55 text-white font-label-sm text-label-sm">'+(s==='front'?'Front':'Back')+'</span></button>').join('')+'</div>'+
+      (c.note?'<p class="font-body-sm text-body-sm text-error mt-2">'+App.esc(c.note)+'</p>':'')+
+      (c.status==='pending'?'<div class="grid grid-cols-2 gap-2 mt-3"><button data-kok="'+c.id+'" class="press h-11 rounded-full bg-secondary text-on-secondary font-label-md text-label-md flex items-center justify-center gap-1" type="button"><span class="material-symbols-outlined text-[18px]">verified</span>Approve</button><button data-kno="'+c.id+'" class="press h-11 rounded-full bg-error-container text-on-error-container font-label-md text-label-md" type="button">Reject</button></div>':'')+'</div>').join(''):'<div class="rise '+card+' text-center py-8"><span class="material-symbols-outlined text-outline text-[36px]">badge</span><p class="font-headline-sm text-headline-sm mt-2">Nothing here</p><p class="font-body-sm text-body-sm text-on-surface-variant">IDs members submit for verification will appear here.</p></div>';
+    body.innerHTML=h;
+    body.querySelectorAll('[data-kf]').forEach(b=>b.onclick=()=>{kfilter=b.dataset.kf;drawIds()});
+    body.querySelectorAll('[data-cpn]').forEach(b=>b.onclick=()=>App.copy(b.dataset.cpn));
+    body.querySelectorAll('[data-kok]').forEach(b=>b.onclick=async()=>{if(!confirm('Approve this member? They will be able to join any group.'))return;await kreview(b.dataset.kok,true)});
+    body.querySelectorAll('[data-kno]').forEach(b=>b.onclick=async()=>{const n=prompt('Why is this rejected? (the member will see this)','The photos are not clear or the name does not match. Please submit again.');if(n!==null)await kreview(b.dataset.kno,false,n)});
+    // private photos: signed links
+    const paths=[];rows.forEach(c=>{paths.push(c.front_path,c.back_path)});if(!paths.length)return;
+    const {data}=await sb.storage.from('kyc-docs').createSignedUrls(paths,900);
+    const url={};(data||[]).forEach(x=>{if(x.signedUrl)url[x.path]=x.signedUrl});
+    rows.forEach(c=>[['front',c.front_path],['back',c.back_path]].forEach(([s,p])=>{const u=url[p],el=$('k-'+c.id+'-'+s);if(u&&el)el.outerHTML='<img src="'+u+'" alt="ID '+s+'" class="w-full h-full object-cover"/>'}));
+    body.querySelectorAll('[data-kv]').forEach(b=>b.onclick=()=>{const [id,s]=b.dataset.kv.split(':'),c=D.kycs.find(x=>x.id===id),u=url[s==='front'?c.front_path:c.back_path];if(!u)return App.toast('Could not open the photo.',false);
+      const w=document.createElement('div');w.className='fixed inset-0 z-[90] bg-black/90 flex items-center justify-center p-3 fade';w.innerHTML='<img src="'+u+'" class="max-w-full max-h-full rounded-lg"/><button class="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/20 text-white flex items-center justify-center" type="button" aria-label="Close"><span class="material-symbols-outlined">close</span></button>';w.onclick=()=>w.remove();document.body.appendChild(w)});
+  }
+  async function kreview(id,ok,note){
+    const {error}=await sb.rpc('review_kyc',{p_id:id,p_approve:ok,p_note:note||null});
+    if(error)return App.toast(error.message,false);
+    App.toast(ok?'Member approved. They can now join any group.':'Rejected. The member was notified.');load();
   }
 
   // ---------------- Receipts ----------------
