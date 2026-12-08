@@ -18,18 +18,20 @@
   const $=id=>document.getElementById(id), view=$('view');
   const gid=new URLSearchParams(location.search).get('id');
   if(!gid){location.replace('groups.html');return}
-  let g,acct,me,roster=[],contribs=[],payouts=[],uploadPeriod=null;
+  let g,acct,me,roster=[],contribs=[],payouts=[],info={},uploadPeriod=null;
 
   async function load(){
     view.innerHTML='<div class="shimmer h-36 rounded-xl"></div><div class="shimmer h-28 rounded-xl"></div><div class="shimmer h-48 rounded-xl"></div>';
-    const [o,a,m,r,c,p]=await Promise.all([
+    const [o,a,m,r,c,p,gi]=await Promise.all([
       sb.rpc('groups_overview'),
       sb.from('group_accounts').select('*').eq('group_id',gid).maybeSingle(),
       sb.from('group_members').select('*').eq('group_id',gid).eq('user_id',user.id).maybeSingle(),
       sb.rpc('group_roster',{p_group:gid}),
       sb.from('contributions').select('*').eq('group_id',gid).eq('user_id',user.id),
-      sb.from('payouts').select('*').eq('group_id',gid)]);
+      sb.from('payouts').select('*').eq('group_id',gid),
+      sb.rpc('groups_info')]);
     g=(o.data||[]).find(x=>x.id===gid);acct=a.data;me=m.data;roster=r.data||[];contribs=c.data||[];payouts=p.data||[];
+    info=(gi.data||[]).find(x=>x.id===gid)||{};
     if(!g||!me){location.replace('groups.html');return}
     draw();
   }
@@ -49,6 +51,8 @@
     const myTurn=g.status!=='open'?App.due(g,me.slot):null;
     let h='';
     h+='<section class="rise rounded-2xl bg-gradient-to-br from-primary-container via-primary to-[#002f9c] text-on-primary p-space-md shadow-[0_12px_30px_-6px_rgba(0,82,255,0.35)]" style="--i:0"><div class="flex items-start justify-between gap-2"><div><h1 class="font-headline-md text-headline-md leading-tight">'+App.esc(g.title)+'</h1><p class="font-body-sm text-body-sm text-on-primary-container mt-0.5">'+App.money(g.contribution_amount)+' every '+per+' · '+g.max_members+' members</p></div><span class="px-2.5 py-1 rounded-full font-label-sm text-label-sm font-semibold '+stat[1]+'">'+stat[0]+'</span></div><div class="grid grid-cols-2 gap-2 mt-4"><div class="rounded-xl bg-white/15 p-3"><p class="font-label-sm text-label-sm text-on-primary-container">Your number</p><p class="font-currency-display text-currency-display" id="myn">0</p></div><div class="rounded-xl bg-white/15 p-3"><p class="font-label-sm text-label-sm text-on-primary-container">You receive</p><p class="font-headline-sm text-headline-sm font-bold leading-9">'+App.money(pot)+'</p></div></div><p class="font-body-sm text-body-sm text-on-primary-container mt-3">'+(g.status==='open'?'Payments begin once all '+g.max_members+' numbers are taken and the admin starts the group ('+g.member_count+' of '+g.max_members+' joined).':'Your turn is period '+me.slot+', around '+App.fmtDate(myTurn)+'.')+'</p></section>';
+
+    if(info.description||info.rules)h+='<section class="rise bg-surface-container-lowest rounded-xl p-space-md shadow-[0_4px_20px_-2px_rgba(15,23,42,0.05)]" style="--i:1"><h2 class="font-headline-sm text-headline-sm mb-2">About this group</h2>'+(info.description?'<p class="font-body-md text-body-md whitespace-pre-line">'+App.esc(info.description)+'</p>':'')+(info.rules?'<p class="font-label-lg text-label-lg mt-3 mb-1">Rules &amp; details</p><p class="font-body-sm text-body-sm text-on-surface-variant whitespace-pre-line">'+App.esc(info.rules)+'</p>':'')+'</section>';
 
     if(acct)h+='<section class="rise bg-surface-container-lowest rounded-xl p-space-md shadow-[0_4px_20px_-2px_rgba(15,23,42,0.05)]" style="--i:1"><div class="flex items-center justify-between mb-2"><h2 class="font-headline-sm text-headline-sm">Pay to this account</h2><span class="material-symbols-outlined text-primary">account_balance</span></div><div class="rounded-xl bg-surface-container-low p-3 flex flex-col gap-2"><div class="flex justify-between"><span class="font-label-sm text-label-sm text-on-surface-variant">Bank</span><span class="font-label-lg text-label-lg">'+App.esc(acct.bank_name)+'</span></div><div class="flex justify-between"><span class="font-label-sm text-label-sm text-on-surface-variant">Account name</span><span class="font-label-lg text-label-lg text-right">'+App.esc(acct.account_name)+'</span></div><div class="flex items-center justify-between"><div><span class="font-label-sm text-label-sm text-on-surface-variant block">Account number</span><span class="font-headline-md text-headline-md tracking-widest font-extrabold">'+App.esc(acct.account_number)+'</span></div><button id="cp" class="press flex items-center gap-1.5 px-3 py-2 rounded-full bg-primary-container text-on-primary font-label-md text-label-md" type="button"><span class="material-symbols-outlined text-[16px]">content_copy</span>Copy</button></div></div><p class="font-body-sm text-body-sm text-on-surface-variant mt-2">Send <strong>'+App.money(g.contribution_amount)+'</strong> each '+per+', then upload your receipt below.</p></section>';
 
