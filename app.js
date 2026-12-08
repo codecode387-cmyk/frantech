@@ -63,9 +63,10 @@ const App={
 
   // ---- notifications ----
   muted(kind){const p=(this.profile&&this.profile.notif_prefs)||{},g=KIND_GROUP[kind];return !!g&&p[g]===false},
+  hide(n){if(/^(kyc\.html|admin\.html|dashboard\.html#support)/.test(n.link||''))return false;return this.muted(n.kind)},
   async refreshBell(){
-    const {data}=await sb.from('notifications').select('kind').eq('read',false).limit(100);
-    const n=(data||[]).filter(x=>!this.muted(x.kind)).length;
+    const {data}=await sb.from('notifications').select('kind,link').eq('read',false).limit(100);
+    const n=(data||[]).filter(x=>!this.hide(x)).length;
     const d=document.getElementById('dot');if(d)d.classList.toggle('hidden',!n);
   },
   async openNotifs(){
@@ -73,48 +74,83 @@ const App={
     w.innerHTML='<div class="sheet w-full max-w-md bg-surface-container-lowest rounded-t-[28px] p-margin pb-8 shadow-2xl max-h-[80vh] overflow-y-auto"><div class="w-12 h-1.5 bg-surface-container-highest rounded-full mx-auto mb-4"></div><div class="flex items-center justify-between mb-3"><h3 class="font-headline-md text-headline-md">Notifications</h3><div class="flex items-center gap-2"><a href="settings.html#notifications" aria-label="Notification settings" class="w-9 h-9 rounded-full bg-surface-container-low flex items-center justify-center text-on-surface-variant"><span class="material-symbols-outlined text-[20px]">tune</span></a><button id="nx" class="w-9 h-9 rounded-full bg-surface-container-low flex items-center justify-center" type="button"><span class="material-symbols-outlined text-[20px]">close</span></button></div></div><div id="nl" class="flex flex-col gap-2"><div class="shimmer h-16 rounded-xl"></div></div></div>';
     document.body.appendChild(w);const off=()=>w.remove();w.onclick=e=>{if(e.target===w)off()};w.querySelector('#nx').onclick=off;
     const {data:all}=await sb.from('notifications').select('*').order('created_at',{ascending:false}).limit(60);
-    const data=(all||[]).filter(n=>!this.muted(n.kind)).slice(0,30);
+    const data=(all||[]).filter(n=>!this.hide(n)).slice(0,30);
     const ic={due:'schedule',soon:'event',turn:'savings',confirmed:'check_circle',rejected:'error',payout:'payments',start:'flag',receipt:'receipt_long'};
     w.querySelector('#nl').innerHTML=data.length?data.map((n,i)=>'<a href="'+App.esc(n.link||'#')+'" class="rise press flex gap-3 p-3 rounded-xl '+(n.read?'bg-surface-container-low':'bg-primary-fixed/60')+'" style="--i:'+Math.min(i,8)+'"><span class="material-symbols-outlined text-primary text-[24px]">'+(ic[n.kind]||'notifications')+'</span><div class="min-w-0 flex-1"><p class="font-label-lg text-label-lg">'+App.esc(n.title)+'</p><p class="font-body-sm text-body-sm text-on-surface-variant">'+App.esc(n.body)+'</p><p class="font-label-sm text-label-sm text-outline mt-0.5">'+App.ago(n.created_at)+'</p></div></a>').join(''):'<p class="py-8 text-center font-body-md text-body-md text-on-surface-variant">You have no notifications yet.</p>';
     if((all||[]).some(n=>!n.read)){await sb.from('notifications').update({read:true}).eq('read',false);const d=document.getElementById('dot');if(d)d.classList.add('hidden')}
   },
 
-  // ---- AI support chat ----
+  // ---- support chat: AI assistant + live chat with the team ----
   chat:[],
   fmt(t){return this.esc(t).replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/\n/g,'<br>')},
-  openSupport(){
+  openSupport(startMode){
     if(document.getElementById('sup'))return;
     const w=document.createElement('div');w.id='sup';
     w.className='fixed inset-0 z-[85] flex items-end justify-center bg-inverse-surface/40 backdrop-blur-sm fade';
     w.innerHTML='<div class="sheet w-full max-w-md h-[88dvh] bg-surface rounded-t-[28px] shadow-2xl flex flex-col overflow-hidden">'+
-      '<div class="flex items-center justify-between gap-3 px-margin pt-4 pb-3 border-b border-outline-variant/50"><div class="flex items-center gap-3"><div class="w-10 h-10 rounded-full bg-primary-container text-on-primary flex items-center justify-center"><span class="material-symbols-outlined text-[22px]">support_agent</span></div><div><p class="font-headline-sm text-headline-sm leading-tight">Frantech Support</p><p class="font-label-sm text-label-sm text-on-surface-variant">AI assistant · replies in seconds</p></div></div><div class="flex items-center gap-1"><button id="sClr" aria-label="Clear chat" class="w-9 h-9 rounded-full text-on-surface-variant flex items-center justify-center" type="button"><span class="material-symbols-outlined text-[20px]">delete_sweep</span></button><button id="sX" aria-label="Close" class="w-9 h-9 rounded-full bg-surface-container-low flex items-center justify-center" type="button"><span class="material-symbols-outlined text-[20px]">close</span></button></div></div>'+
+      '<div class="flex items-center justify-between gap-3 px-margin pt-4 pb-3 border-b border-outline-variant/50"><div class="flex items-center gap-3"><div class="w-10 h-10 rounded-full bg-primary-container text-on-primary flex items-center justify-center"><span class="material-symbols-outlined text-[22px]">support_agent</span></div><div><p class="font-headline-sm text-headline-sm leading-tight">Frantech Support</p><p id="sSub" class="font-label-sm text-label-sm text-on-surface-variant"></p></div></div><div class="flex items-center gap-1"><button id="sClr" aria-label="Clear chat" class="w-9 h-9 rounded-full text-on-surface-variant flex items-center justify-center" type="button"><span class="material-symbols-outlined text-[20px]">delete_sweep</span></button><button id="sX" aria-label="Close" class="w-9 h-9 rounded-full bg-surface-container-low flex items-center justify-center" type="button"><span class="material-symbols-outlined text-[20px]">close</span></button></div></div>'+
+      '<div class="px-margin pt-3"><button id="sMode" class="press w-full h-11 rounded-full border border-primary text-primary font-label-md text-label-md flex items-center justify-center gap-2" type="button"></button></div>'+
       '<div id="sm" class="flex-1 overflow-y-auto px-margin py-4 flex flex-col gap-2.5"></div>'+
       '<div id="sChips" class="px-margin pb-2 flex flex-wrap gap-2"></div>'+
-      '<div class="px-margin pt-2 pb-3 border-t border-outline-variant/50 pb-safe"><div class="flex items-center gap-2"><input id="si" maxlength="600" autocomplete="off" placeholder="Ask a question…" class="flex-1 h-12 px-4 rounded-full bg-surface-container-low text-on-surface text-[16px] outline-none focus:ring-2 focus:ring-primary-container"/><button id="ss" aria-label="Send" class="press w-12 h-12 rounded-full bg-primary-container text-on-primary flex items-center justify-center" type="button"><span class="material-symbols-outlined text-[22px]">send</span></button></div><p class="font-label-sm text-label-sm text-outline text-center mt-2">AI can make mistakes. For payment problems, contact your group admin.</p></div></div>';
+      '<div class="px-margin pt-2 pb-3 border-t border-outline-variant/50 pb-safe"><div class="flex items-center gap-2"><input id="si" maxlength="600" autocomplete="off" class="flex-1 h-12 px-4 rounded-full bg-surface-container-low text-on-surface text-[16px] outline-none focus:ring-2 focus:ring-primary-container"/><button id="ss" aria-label="Send" class="press w-12 h-12 rounded-full bg-primary-container text-on-primary flex items-center justify-center" type="button"><span class="material-symbols-outlined text-[22px]">send</span></button></div><p id="sNote" class="font-label-sm text-label-sm text-outline text-center mt-2"></p></div></div>';
     document.body.appendChild(w);
-    const box=w.querySelector('#sm'),inp=w.querySelector('#si'),chips=w.querySelector('#sChips');
-    const close=()=>w.remove();w.onclick=e=>{if(e.target===w)close()};w.querySelector('#sX').onclick=close;
-    const bubble=(role,html)=>{const d=document.createElement('div');d.className=(role==='user'?'self-end rounded-br-md bg-primary-container text-on-primary':'self-start rounded-bl-md bg-surface-container-low text-on-surface')+' max-w-[85%] rounded-2xl px-3.5 py-2 font-body-md text-body-md';d.innerHTML=html;box.appendChild(d);box.scrollTop=box.scrollHeight;return d};
-    const hello=()=>bubble('assistant',this.fmt('Hi! I\'m the Frantech assistant. Ask me how groups, payments, receipts, payouts or verification work.'));
-    const showChips=()=>{chips.innerHTML=this.chat.length?'':['How do I join a group?','How do I upload my receipt?','When do I get paid?','Why was my receipt rejected?'].map(q=>'<button class="press px-3 py-1.5 rounded-full bg-surface-container-low text-primary font-label-md text-label-md" type="button">'+q+'</button>').join('');chips.querySelectorAll('button').forEach(b=>b.onclick=()=>send(b.textContent))};
-    hello();this.chat.forEach(m=>bubble(m.role,this.fmt(m.content)));showChips();
-    let busy=false;
-    const send=async text=>{
-      text=(text||'').trim();if(!text||busy)return;busy=true;inp.value='';
+    const q=s=>w.querySelector(s),box=q('#sm'),inp=q('#si'),chips=q('#sChips'),mode=q('#sMode'),clr=q('#sClr');
+    let live=false,busy=false,timer=null,lastKey='';
+    const stop=()=>{clearInterval(timer);timer=null};
+    const close=()=>{stop();w.remove()};
+    w.onclick=e=>{if(e.target===w)close()};q('#sX').onclick=close;
+    const bubble=(role,html)=>{const d=document.createElement('div');d.className=(role==='user'?'self-end rounded-br-md bg-primary-container text-on-primary':'self-start rounded-bl-md bg-surface-container-low text-on-surface')+' max-w-[85%] rounded-2xl px-3.5 py-2 font-body-md text-body-md break-words';d.innerHTML=html;box.appendChild(d);box.scrollTop=box.scrollHeight;return d};
+    const hello=()=>bubble('assistant',this.fmt('Hi! I\'m the Frantech assistant. Ask me how groups, payments, receipts, payouts or verification work. If you need a person, tap "Talk to a real person" above.'));
+    const showChips=()=>{chips.innerHTML=(!live&&!this.chat.length)?['How do I join a group?','How do I upload my receipt?','When do I get paid?','Why was my receipt rejected?'].map(t=>'<button class="press px-3 py-1.5 rounded-full bg-surface-container-low text-primary font-label-md text-label-md" type="button">'+t+'</button>').join(''):'';chips.querySelectorAll('button').forEach(b=>b.onclick=()=>send(b.textContent))};
+
+    // live chat with the team (messages are saved; admins reply from the admin portal)
+    const paintLive=async force=>{
+      const {data,error}=await sb.rpc('support_my_messages');
+      if(error){if(!lastKey){lastKey='err';box.innerHTML='';bubble('assistant',this.fmt('Live chat is not available right now. Please try again later.'))}return}
+      const key=data.length+':'+(data.length?data[data.length-1].id:'');
+      if(!force&&key===lastKey)return;lastKey=key;
+      box.innerHTML='';
+      bubble('assistant',this.fmt('You are now chatting with the Frantech team. Send your message and an admin will reply here. We usually reply within a few hours.'));
+      data.forEach(m=>bubble(m.sender==='user'?'user':'assistant',this.fmt(m.body)+'<span class="block font-label-sm text-label-sm opacity-60 mt-0.5">'+(m.sender==='admin'?'Support team · ':'')+this.ago(m.created_at)+'</span>'));
+    };
+    const sendLive=async text=>{
+      busy=true;inp.value='';
+      const {error}=await sb.rpc('support_send',{p_body:text});
+      if(error)this.toast(error.message,false);
+      busy=false;await paintLive(true);
+    };
+
+    // AI assistant
+    const sendAI=async text=>{
+      busy=true;inp.value='';
       this.chat.push({role:'user',content:text});bubble('user',this.fmt(text));showChips();
       const typing=bubble('assistant','<span class="dots text-on-surface-variant"><span></span><span></span><span></span></span>');
       try{
         const {data:{session}}=await sb.auth.getSession();
-        const r=await fetch('/api/support-chat',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},body:JSON.stringify({messages:this.chat.slice(-12)})});
+        const r=await fetch('/api/ask',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},body:JSON.stringify({messages:this.chat.slice(-12)})});
+        if(r.status===404)throw new Error('The AI assistant is not set up yet. Tap "Talk to a real person" to reach the team.');
         const j=await r.json().catch(()=>({}));
         if(!r.ok)throw new Error(j.message||'fail');
         this.chat.push({role:'assistant',content:j.reply});typing.innerHTML=this.fmt(j.reply);
-      }catch(e){this.chat.pop();typing.className+=' text-error';typing.textContent=e.message&&e.message!=='fail'?e.message:'Sorry, I could not answer right now. Check your connection and try again.'}
+      }catch(e){this.chat.pop();typing.className+=' text-error';typing.textContent=e.message&&e.message!=='fail'?e.message:'Sorry, I could not answer right now. Try again, or tap "Talk to a real person".'}
       busy=false;box.scrollTop=box.scrollHeight;
     };
-    w.querySelector('#ss').onclick=()=>send(inp.value);
+    const send=text=>{text=(text||'').trim();if(!text||busy)return;live?sendLive(text):sendAI(text)};
+
+    const setMode=m=>{
+      live=m==='live';stop();lastKey='';box.innerHTML='';
+      q('#sSub').textContent=live?'Live chat with our team':'AI assistant · replies in seconds';
+      q('#sNote').textContent=live?'Your messages go to the Frantech admins.':'AI can make mistakes. For payment problems, talk to a real person.';
+      mode.innerHTML=live?'<span class="material-symbols-outlined text-[20px]">smart_toy</span>Back to AI assistant':'<span class="material-symbols-outlined text-[20px]">support_agent</span>Talk to a real person';
+      clr.classList.toggle('hidden',live);inp.placeholder=live?'Message our team…':'Ask a question…';
+      if(live){chips.innerHTML='';paintLive(true);timer=setInterval(()=>paintLive(false),4000)}
+      else{hello();this.chat.forEach(x=>bubble(x.role,this.fmt(x.content)));showChips()}
+    };
+    mode.onclick=()=>setMode(live?'ai':'live');
+    q('#ss').onclick=()=>send(inp.value);
     inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();send(inp.value)}};
-    w.querySelector('#sClr').onclick=()=>{this.chat=[];box.innerHTML='';hello();showChips()};
+    clr.onclick=()=>{this.chat=[];setMode('ai')};
+    setMode(startMode==='live'?'live':'ai');
   },
 
   // ---- install as an app (PWA) ----
@@ -138,7 +174,7 @@ const App={
     const steps=ios?['Open this page in <strong>Safari</strong>.','Tap the <strong>Share</strong> button (square with an arrow).','Scroll down and tap <strong>Add to Home Screen</strong>, then <strong>Add</strong>.']
       :['Open this page in <strong>Chrome</strong>.','Tap the <strong>⋮ menu</strong> at the top right.','Tap <strong>Install app</strong> (or <strong>Add to Home screen</strong>).'];
     const w=document.createElement('div');w.className='fixed inset-0 z-[90] flex items-end justify-center bg-inverse-surface/40 backdrop-blur-sm fade';
-    w.innerHTML='<div class="sheet w-full max-w-md bg-surface-container-lowest rounded-t-[28px] p-margin pb-8 shadow-2xl"><div class="w-12 h-1.5 bg-surface-container-highest rounded-full mx-auto mb-4"></div><div class="flex items-center gap-3 mb-3"><img src="icons/icon-192.png" alt="" class="w-12 h-12 rounded-xl"/><div><h3 class="font-headline-sm text-headline-sm">Install Frantech Ajo</h3><p class="font-body-sm text-body-sm text-on-surface-variant">Add it to your home screen</p></div></div><ol class="flex flex-col gap-2 mb-4">'+steps.map((t,i)=>'<li class="flex gap-3 items-start"><span class="w-6 h-6 shrink-0 rounded-full bg-primary-fixed text-primary flex items-center justify-center font-label-md text-label-md">'+(i+1)+'</span><span class="font-body-md text-body-md">'+t+'</span></li>').join('')+'</ol><button id="ihx" class="press w-full h-12 rounded-full bg-primary-container text-on-primary font-label-lg text-label-lg" type="button">Got it</button></div>';
+    w.innerHTML='<div class="sheet w-full max-w-md bg-surface-container-lowest rounded-t-[28px] p-margin pb-8 shadow-2xl"><div class="w-12 h-1.5 bg-surface-container-highest rounded-full mx-auto mb-4"></div><div class="flex items-center gap-3 mb-3"><img src="icon-192.png" alt="" class="w-12 h-12 rounded-xl"/><div><h3 class="font-headline-sm text-headline-sm">Install Frantech Ajo</h3><p class="font-body-sm text-body-sm text-on-surface-variant">Add it to your home screen</p></div></div><ol class="flex flex-col gap-2 mb-4">'+steps.map((t,i)=>'<li class="flex gap-3 items-start"><span class="w-6 h-6 shrink-0 rounded-full bg-primary-fixed text-primary flex items-center justify-center font-label-md text-label-md">'+(i+1)+'</span><span class="font-body-md text-body-md">'+t+'</span></li>').join('')+'</ol><button id="ihx" class="press w-full h-12 rounded-full bg-primary-container text-on-primary font-label-lg text-label-lg" type="button">Got it</button></div>';
     document.body.appendChild(w);const off=()=>w.remove();w.onclick=e=>{if(e.target===w)off()};w.querySelector('#ihx').onclick=off;
   },
 
@@ -177,6 +213,7 @@ const App={
     }
     document.body.classList.remove('invisible');
     (async()=>{try{const k='frantech_rem_'+u.id,day=new Date().toDateString();if(sessionStorage.getItem(k)!==day){await sb.rpc('refresh_my_reminders');sessionStorage.setItem(k,day)}}catch(e){}this.refreshBell()})();
+    if(location.hash==='#support')this.openSupport('live');
     if(active==='home'){const go=()=>this.installNudge();window.PWA?go():window.addEventListener('pwa-loaded',go);window.addEventListener('pwa-ready',go)}
     return {user:u,profile:this.profile,session};
   }
