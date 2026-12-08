@@ -1,4 +1,5 @@
 const LOGO="logo.png";
+(function(){if(!window.PWA){const s=document.createElement("script");s.src="pwa.js";document.head.appendChild(s)}})();
 (function(){const s=document.createElement('style');s.textContent=`
 html,body{margin:0;min-height:100%}body{min-height:100dvh}::-webkit-scrollbar{display:none}
 .pt-safe{padding-top:env(safe-area-inset-top,0)}.pb-safe{padding-bottom:env(safe-area-inset-bottom,0)}
@@ -116,6 +117,31 @@ const App={
     w.querySelector('#sClr').onclick=()=>{this.chat=[];box.innerHTML='';hello();showChips()};
   },
 
+  // ---- install as an app (PWA) ----
+  installNudge(){
+    const z=document.getElementById('nudges');
+    if(!z||!window.PWA||!PWA.nudge()||document.getElementById('instNudge'))return;
+    const d=document.createElement('div');d.id='instNudge';
+    d.className='rise flex items-center gap-3 rounded-xl bg-surface-container-lowest p-3.5 shadow-sm';d.style.setProperty('--i',1);
+    d.innerHTML='<span class="material-symbols-outlined text-primary text-[26px]">install_mobile</span><div class="flex-1"><p class="font-label-lg text-label-lg">Install Frantech Ajo</p><p class="font-body-sm text-body-sm text-on-surface-variant">Open it from your home screen like any app.</p></div><button id="instGo" class="press px-3 py-1.5 rounded-full bg-primary text-on-primary font-label-md text-label-md" type="button">Install</button><button id="instNo" aria-label="Dismiss" class="text-outline" type="button"><span class="material-symbols-outlined text-[20px]">close</span></button>';
+    z.appendChild(d);
+    d.querySelector('#instNo').onclick=()=>{localStorage.setItem('frantech_install_dismissed','1');d.remove()};
+    d.querySelector('#instGo').onclick=async()=>{const ok=await this.installApp();if(ok)d.remove()};
+  },
+  async installApp(){
+    if(window.PWA&&PWA.standalone){this.toast('Frantech Ajo is already installed.');return true}
+    if(window.PWA&&PWA.ev){const r=await PWA.install();if(r==='accepted'){this.toast('Installing Frantech Ajo…');return true}return false}
+    this.installHelp();return false;
+  },
+  installHelp(){
+    const ios=window.PWA&&PWA.ios;
+    const steps=ios?['Open this page in <strong>Safari</strong>.','Tap the <strong>Share</strong> button (square with an arrow).','Scroll down and tap <strong>Add to Home Screen</strong>, then <strong>Add</strong>.']
+      :['Open this page in <strong>Chrome</strong>.','Tap the <strong>⋮ menu</strong> at the top right.','Tap <strong>Install app</strong> (or <strong>Add to Home screen</strong>).'];
+    const w=document.createElement('div');w.className='fixed inset-0 z-[90] flex items-end justify-center bg-inverse-surface/40 backdrop-blur-sm fade';
+    w.innerHTML='<div class="sheet w-full max-w-md bg-surface-container-lowest rounded-t-[28px] p-margin pb-8 shadow-2xl"><div class="w-12 h-1.5 bg-surface-container-highest rounded-full mx-auto mb-4"></div><div class="flex items-center gap-3 mb-3"><img src="icons/icon-192.png" alt="" class="w-12 h-12 rounded-xl"/><div><h3 class="font-headline-sm text-headline-sm">Install Frantech Ajo</h3><p class="font-body-sm text-body-sm text-on-surface-variant">Add it to your home screen</p></div></div><ol class="flex flex-col gap-2 mb-4">'+steps.map((t,i)=>'<li class="flex gap-3 items-start"><span class="w-6 h-6 shrink-0 rounded-full bg-primary-fixed text-primary flex items-center justify-center font-label-md text-label-md">'+(i+1)+'</span><span class="font-body-md text-body-md">'+t+'</span></li>').join('')+'</ol><button id="ihx" class="press w-full h-12 rounded-full bg-primary-container text-on-primary font-label-lg text-label-lg" type="button">Got it</button></div>';
+    document.body.appendChild(w);const off=()=>w.remove();w.onclick=e=>{if(e.target===w)off()};w.querySelector('#ihx').onclick=off;
+  },
+
   async init({title,active}){
     const hold=()=>new Promise(()=>{});
     const {data:{session}}=await sb.auth.getSession();
@@ -151,6 +177,7 @@ const App={
     }
     document.body.classList.remove('invisible');
     (async()=>{try{const k='frantech_rem_'+u.id,day=new Date().toDateString();if(sessionStorage.getItem(k)!==day){await sb.rpc('refresh_my_reminders');sessionStorage.setItem(k,day)}}catch(e){}this.refreshBell()})();
+    if(active==='home'){const go=()=>this.installNudge();window.PWA?go():window.addEventListener('pwa-loaded',go);window.addEventListener('pwa-ready',go)}
     return {user:u,profile:this.profile,session};
   }
 };
