@@ -52,6 +52,12 @@
     <div id="prefs" class="flex flex-col divide-y divide-outline-variant/40"></div>
   </section>
 
+  <!-- Install -->
+  <section id="installBox" class="rise rounded-xl bg-surface-container-lowest p-space-md shadow-[0_4px_20px_-2px_rgba(15,23,42,0.05)]" style="--i:5">
+    <div class="flex items-center gap-3"><img src="icons/icon-192.png" alt="" class="w-12 h-12 rounded-xl"/><div class="flex-1"><h2 class="font-headline-sm text-headline-sm">Install the app</h2><p id="instTxt" class="font-body-sm text-body-sm text-on-surface-variant">Add Frantech Ajo to your home screen.</p></div></div>
+    <button id="instBtn" class="press mt-3 w-full h-12 rounded-full bg-primary-container text-on-primary font-label-lg text-label-lg flex items-center justify-center gap-2" type="button"><span class="material-symbols-outlined text-[20px]">install_mobile</span>Install app</button>
+  </section>
+
   <!-- Help -->
   <section class="rise rounded-xl bg-surface-container-lowest p-space-md shadow-[0_4px_20px_-2px_rgba(15,23,42,0.05)]" style="--i:5">
     <h2 class="font-headline-sm text-headline-sm">Help &amp; support</h2><p class="font-body-sm text-body-sm text-on-surface-variant mb-3">Questions about groups, payments or your account? Our AI assistant can help.</p>
@@ -68,7 +74,7 @@
   // ---- load saved settings ----
   const {data:x,error:xe}=await sb.from('profiles').select('avatar_path,address_line,address_city,address_state,address_verified,address_verified_at,notif_prefs').eq('id',user.id).maybeSingle();
   let S=x||{};
-  if(xe)$('setup').innerHTML='<div class="rounded-xl bg-error-container text-on-error-container p-4 font-body-sm text-body-sm">Run <strong>settings-setup.sql</strong> in Supabase first, then refresh. Photo, address and notification settings cannot be saved until then.</div>';
+  if(xe)$('setup').innerHTML='<div class="rounded-xl bg-error-container text-on-error-container p-4 font-body-sm text-body-sm"><strong>Settings could not load.</strong> Run <strong>settings-setup.sql</strong> in Supabase. If you already did, run <code>notify pgrst, \'reload schema\';</code> in the SQL editor and refresh.<br><span class="opacity-80 break-words">Details: '+App.esc(xe.message)+'</span></div>';
 
   // ---- profile photo ----
   const paintAv=()=>{$('av').innerHTML=App.avatarHTML({full_name:profile.full_name,avatar_path:S.avatar_path})};paintAv();
@@ -148,6 +154,11 @@
     })};paintP();
 
   $('help').onclick=()=>App.openSupport();
+  // install
+  const paintInstall=()=>{if(window.PWA&&PWA.standalone){$('instTxt').textContent='You are using the installed app.';$('instBtn').classList.add('hidden')}};
+  window.PWA?paintInstall():window.addEventListener('pwa-loaded',paintInstall);
+  window.addEventListener('pwa-installed',paintInstall);
+  $('instBtn').onclick=()=>App.installApp();
   if(location.hash==='#notifications')setTimeout(()=>$('notifications').scrollIntoView({behavior:'smooth',block:'start'}),400);
 })();
 </script></body></html>
