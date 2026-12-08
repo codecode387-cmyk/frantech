@@ -4,7 +4,7 @@ html,body{margin:0;min-height:100%}body{min-height:100dvh}::-webkit-scrollbar{di
 .pt-safe{padding-top:env(safe-area-inset-top,0)}.pb-safe{padding-bottom:env(safe-area-inset-bottom,0)}
 .rise{opacity:0;transform:translateY(16px);animation:rise .55s cubic-bezier(.2,.8,.2,1) forwards;animation-delay:calc(var(--i,0)*70ms)}
 @keyframes rise{to{opacity:1;transform:none}}
-.shimmer{background:linear-gradient(90deg,#eaedff 25%,#f6f7ff 50%,#eaedff 75%);background-size:200% 100%;animation:sh 1.2s linear infinite}
+.shimmer{background:linear-gradient(90deg,rgb(var(--c-surface-container)) 25%,rgb(var(--c-surface-container-low)) 50%,rgb(var(--c-surface-container)) 75%);background-size:200% 100%;animation:sh 1.2s linear infinite}
 @keyframes sh{to{background-position:-200% 0}}
 .press{transition:transform .15s}.press:active{transform:scale(.96)}
 .shake{animation:shake .4s}@keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
@@ -18,8 +18,14 @@ html,body{margin:0;min-height:100%}body{min-height:100dvh}::-webkit-scrollbar{di
 .sheet{animation:sup .32s cubic-bezier(.2,.8,.2,1)}@keyframes sup{from{transform:translateY(100%)}}
 .fade{animation:fade .25s ease}@keyframes fade{from{opacity:0}}
 .bar{transition:width 1s cubic-bezier(.2,.8,.2,1)}
+.dots span{display:inline-block;width:6px;height:6px;margin:0 2px;border-radius:50%;background:currentColor;opacity:.4;animation:dot 1s infinite}
+.dots span:nth-child(2){animation-delay:.15s}.dots span:nth-child(3){animation-delay:.3s}
+@keyframes dot{50%{opacity:1;transform:translateY(-3px)}}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-delay:0s!important;transition-duration:.01ms!important}}
 `;document.head.appendChild(s)})();
+
+// Which notification kinds belong to which setting (Settings > Notifications)
+const KIND_GROUP={due:'reminders',soon:'reminders',turn:'reminders',confirmed:'receipts',rejected:'receipts',receipt:'receipts',payout:'payouts',start:'groups'};
 
 const App={
   user:null,profile:null,
@@ -28,6 +34,9 @@ const App={
   money:n=>'₦'+Number(n||0).toLocaleString('en-NG'),
   initials(n){return (n||'?').trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('').toUpperCase()},
   per:g=>g.frequency==='weekly'?'week':'month',
+  // ---- profile photo ----
+  avatarUrl(path){return path?sb.storage.from('avatars').getPublicUrl(path).data.publicUrl:''},
+  avatarHTML(p){return p&&p.avatar_path?'<img alt="" class="w-full h-full object-cover" src="'+this.esc(this.avatarUrl(p.avatar_path))+'"/>':this.esc(this.initials(p&&p.full_name))},
   // ---- schedule maths (Nigeria time). Mirrors the SQL functions. ----
   today(){return new Date(new Date().toLocaleDateString('en-CA',{timeZone:'Africa/Lagos'})+'T00:00:00')},
   due(g,k){const d=new Date(g.start_date+'T00:00:00');if(g.frequency==='weekly'){d.setDate(d.getDate()+7*(k-1));return d}
@@ -39,7 +48,7 @@ const App={
   toast(msg,ok=true){
     let t=document.getElementById('app-toast');
     if(!t){t=document.createElement('div');t.id='app-toast';t.className='fixed left-1/2 top-20 z-[90] -translate-x-1/2 -translate-y-3 max-w-[90vw] px-5 py-3 rounded-full bg-inverse-surface text-inverse-on-surface shadow-xl font-label-md text-label-md flex items-center gap-2 transition-all duration-300 opacity-0 pointer-events-none';document.body.appendChild(t)}
-    t.innerHTML='<span class="material-symbols-outlined text-[20px] '+(ok?'text-secondary-fixed':'text-error-container')+'">'+(ok?'task_alt':'error')+'</span><span>'+this.esc(msg)+'</span>';
+    t.innerHTML='<span class="material-symbols-outlined text-[20px]" style="color:'+(ok?'#6dfcba':'#ffb4ab')+'">'+(ok?'task_alt':'error')+'</span><span>'+this.esc(msg)+'</span>';
     t.classList.remove('opacity-0','-translate-y-3');clearTimeout(t._h);
     t._h=setTimeout(()=>t.classList.add('opacity-0','-translate-y-3'),3200);
   },
@@ -52,18 +61,59 @@ const App={
   async copy(text){try{await navigator.clipboard.writeText(text);this.toast('Copied')}catch(e){this.toast('Copy failed',false)}},
 
   // ---- notifications ----
+  muted(kind){const p=(this.profile&&this.profile.notif_prefs)||{},g=KIND_GROUP[kind];return !!g&&p[g]===false},
   async refreshBell(){
-    const {count}=await sb.from('notifications').select('id',{count:'exact',head:true}).eq('read',false);
-    const d=document.getElementById('dot');if(d)d.classList.toggle('hidden',!count);
+    const {data}=await sb.from('notifications').select('kind').eq('read',false).limit(100);
+    const n=(data||[]).filter(x=>!this.muted(x.kind)).length;
+    const d=document.getElementById('dot');if(d)d.classList.toggle('hidden',!n);
   },
   async openNotifs(){
     const w=document.createElement('div');w.className='fixed inset-0 z-[80] flex items-end justify-center bg-inverse-surface/40 backdrop-blur-sm fade';
-    w.innerHTML='<div class="sheet w-full max-w-md bg-surface-container-lowest rounded-t-[28px] p-margin pb-8 shadow-2xl max-h-[80vh] overflow-y-auto"><div class="w-12 h-1.5 bg-surface-container-highest rounded-full mx-auto mb-4"></div><div class="flex items-center justify-between mb-3"><h3 class="font-headline-md text-headline-md">Notifications</h3><button id="nx" class="w-9 h-9 rounded-full bg-surface-container-low flex items-center justify-center" type="button"><span class="material-symbols-outlined text-[20px]">close</span></button></div><div id="nl" class="flex flex-col gap-2"><div class="shimmer h-16 rounded-xl"></div></div></div>';
+    w.innerHTML='<div class="sheet w-full max-w-md bg-surface-container-lowest rounded-t-[28px] p-margin pb-8 shadow-2xl max-h-[80vh] overflow-y-auto"><div class="w-12 h-1.5 bg-surface-container-highest rounded-full mx-auto mb-4"></div><div class="flex items-center justify-between mb-3"><h3 class="font-headline-md text-headline-md">Notifications</h3><div class="flex items-center gap-2"><a href="settings.html#notifications" aria-label="Notification settings" class="w-9 h-9 rounded-full bg-surface-container-low flex items-center justify-center text-on-surface-variant"><span class="material-symbols-outlined text-[20px]">tune</span></a><button id="nx" class="w-9 h-9 rounded-full bg-surface-container-low flex items-center justify-center" type="button"><span class="material-symbols-outlined text-[20px]">close</span></button></div></div><div id="nl" class="flex flex-col gap-2"><div class="shimmer h-16 rounded-xl"></div></div></div>';
     document.body.appendChild(w);const off=()=>w.remove();w.onclick=e=>{if(e.target===w)off()};w.querySelector('#nx').onclick=off;
-    const {data}=await sb.from('notifications').select('*').order('created_at',{ascending:false}).limit(30);
+    const {data:all}=await sb.from('notifications').select('*').order('created_at',{ascending:false}).limit(60);
+    const data=(all||[]).filter(n=>!this.muted(n.kind)).slice(0,30);
     const ic={due:'schedule',soon:'event',turn:'savings',confirmed:'check_circle',rejected:'error',payout:'payments',start:'flag',receipt:'receipt_long'};
-    w.querySelector('#nl').innerHTML=(data&&data.length)?data.map((n,i)=>'<a href="'+App.esc(n.link||'#')+'" class="rise press flex gap-3 p-3 rounded-xl '+(n.read?'bg-surface-container-low':'bg-primary-fixed/60')+'" style="--i:'+Math.min(i,8)+'"><span class="material-symbols-outlined text-primary text-[24px]">'+(ic[n.kind]||'notifications')+'</span><div class="min-w-0 flex-1"><p class="font-label-lg text-label-lg">'+App.esc(n.title)+'</p><p class="font-body-sm text-body-sm text-on-surface-variant">'+App.esc(n.body)+'</p><p class="font-label-sm text-label-sm text-outline mt-0.5">'+App.ago(n.created_at)+'</p></div></a>').join(''):'<p class="py-8 text-center font-body-md text-body-md text-on-surface-variant">You have no notifications yet.</p>';
-    if(data&&data.some(n=>!n.read)){await sb.from('notifications').update({read:true}).eq('read',false);const d=document.getElementById('dot');if(d)d.classList.add('hidden')}
+    w.querySelector('#nl').innerHTML=data.length?data.map((n,i)=>'<a href="'+App.esc(n.link||'#')+'" class="rise press flex gap-3 p-3 rounded-xl '+(n.read?'bg-surface-container-low':'bg-primary-fixed/60')+'" style="--i:'+Math.min(i,8)+'"><span class="material-symbols-outlined text-primary text-[24px]">'+(ic[n.kind]||'notifications')+'</span><div class="min-w-0 flex-1"><p class="font-label-lg text-label-lg">'+App.esc(n.title)+'</p><p class="font-body-sm text-body-sm text-on-surface-variant">'+App.esc(n.body)+'</p><p class="font-label-sm text-label-sm text-outline mt-0.5">'+App.ago(n.created_at)+'</p></div></a>').join(''):'<p class="py-8 text-center font-body-md text-body-md text-on-surface-variant">You have no notifications yet.</p>';
+    if((all||[]).some(n=>!n.read)){await sb.from('notifications').update({read:true}).eq('read',false);const d=document.getElementById('dot');if(d)d.classList.add('hidden')}
+  },
+
+  // ---- AI support chat ----
+  chat:[],
+  fmt(t){return this.esc(t).replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/\n/g,'<br>')},
+  openSupport(){
+    if(document.getElementById('sup'))return;
+    const w=document.createElement('div');w.id='sup';
+    w.className='fixed inset-0 z-[85] flex items-end justify-center bg-inverse-surface/40 backdrop-blur-sm fade';
+    w.innerHTML='<div class="sheet w-full max-w-md h-[88dvh] bg-surface rounded-t-[28px] shadow-2xl flex flex-col overflow-hidden">'+
+      '<div class="flex items-center justify-between gap-3 px-margin pt-4 pb-3 border-b border-outline-variant/50"><div class="flex items-center gap-3"><div class="w-10 h-10 rounded-full bg-primary-container text-on-primary flex items-center justify-center"><span class="material-symbols-outlined text-[22px]">support_agent</span></div><div><p class="font-headline-sm text-headline-sm leading-tight">Frantech Support</p><p class="font-label-sm text-label-sm text-on-surface-variant">AI assistant · replies in seconds</p></div></div><div class="flex items-center gap-1"><button id="sClr" aria-label="Clear chat" class="w-9 h-9 rounded-full text-on-surface-variant flex items-center justify-center" type="button"><span class="material-symbols-outlined text-[20px]">delete_sweep</span></button><button id="sX" aria-label="Close" class="w-9 h-9 rounded-full bg-surface-container-low flex items-center justify-center" type="button"><span class="material-symbols-outlined text-[20px]">close</span></button></div></div>'+
+      '<div id="sm" class="flex-1 overflow-y-auto px-margin py-4 flex flex-col gap-2.5"></div>'+
+      '<div id="sChips" class="px-margin pb-2 flex flex-wrap gap-2"></div>'+
+      '<div class="px-margin pt-2 pb-3 border-t border-outline-variant/50 pb-safe"><div class="flex items-center gap-2"><input id="si" maxlength="600" autocomplete="off" placeholder="Ask a question…" class="flex-1 h-12 px-4 rounded-full bg-surface-container-low text-on-surface text-[16px] outline-none focus:ring-2 focus:ring-primary-container"/><button id="ss" aria-label="Send" class="press w-12 h-12 rounded-full bg-primary-container text-on-primary flex items-center justify-center" type="button"><span class="material-symbols-outlined text-[22px]">send</span></button></div><p class="font-label-sm text-label-sm text-outline text-center mt-2">AI can make mistakes. For payment problems, contact your group admin.</p></div></div>';
+    document.body.appendChild(w);
+    const box=w.querySelector('#sm'),inp=w.querySelector('#si'),chips=w.querySelector('#sChips');
+    const close=()=>w.remove();w.onclick=e=>{if(e.target===w)close()};w.querySelector('#sX').onclick=close;
+    const bubble=(role,html)=>{const d=document.createElement('div');d.className=(role==='user'?'self-end rounded-br-md bg-primary-container text-on-primary':'self-start rounded-bl-md bg-surface-container-low text-on-surface')+' max-w-[85%] rounded-2xl px-3.5 py-2 font-body-md text-body-md';d.innerHTML=html;box.appendChild(d);box.scrollTop=box.scrollHeight;return d};
+    const hello=()=>bubble('assistant',this.fmt('Hi! I\'m the Frantech assistant. Ask me how groups, payments, receipts, payouts or verification work.'));
+    const showChips=()=>{chips.innerHTML=this.chat.length?'':['How do I join a group?','How do I upload my receipt?','When do I get paid?','Why was my receipt rejected?'].map(q=>'<button class="press px-3 py-1.5 rounded-full bg-surface-container-low text-primary font-label-md text-label-md" type="button">'+q+'</button>').join('');chips.querySelectorAll('button').forEach(b=>b.onclick=()=>send(b.textContent))};
+    hello();this.chat.forEach(m=>bubble(m.role,this.fmt(m.content)));showChips();
+    let busy=false;
+    const send=async text=>{
+      text=(text||'').trim();if(!text||busy)return;busy=true;inp.value='';
+      this.chat.push({role:'user',content:text});bubble('user',this.fmt(text));showChips();
+      const typing=bubble('assistant','<span class="dots text-on-surface-variant"><span></span><span></span><span></span></span>');
+      try{
+        const {data:{session}}=await sb.auth.getSession();
+        const r=await fetch('/api/support-chat',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},body:JSON.stringify({messages:this.chat.slice(-12)})});
+        const j=await r.json().catch(()=>({}));
+        if(!r.ok)throw new Error(j.message||'fail');
+        this.chat.push({role:'assistant',content:j.reply});typing.innerHTML=this.fmt(j.reply);
+      }catch(e){this.chat.pop();typing.className+=' text-error';typing.textContent=e.message&&e.message!=='fail'?e.message:'Sorry, I could not answer right now. Check your connection and try again.'}
+      busy=false;box.scrollTop=box.scrollHeight;
+    };
+    w.querySelector('#ss').onclick=()=>send(inp.value);
+    inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();send(inp.value)}};
+    w.querySelector('#sClr').onclick=()=>{this.chat=[];box.innerHTML='';hello();showChips()};
   },
 
   async init({title,active}){
@@ -72,13 +122,17 @@ const App={
     if(!session){location.replace('login.html');return hold()}
     const u=session.user;this.user=u;this.session=session;
     if(bio.enabledFor(u.id)&&sessionStorage.getItem('frantech_unlocked')!=='1'){location.replace('login.html');return hold()}
-    const {data:p}=await sb.from('profiles').select('full_name,phone,email,kyc_status,kyc_type,kyc_last4,kyc_note,is_admin').eq('id',u.id).maybeSingle();
+    // Try with the new columns first; fall back so the app still works before settings-setup.sql has been run
+    const cols='full_name,phone,email,kyc_status,kyc_type,kyc_last4,kyc_note,is_admin';
+    let {data:p,error:pe}=await sb.from('profiles').select(cols+',avatar_path,notif_prefs').eq('id',u.id).maybeSingle();
+    if(pe){({data:p}=await sb.from('profiles').select(cols).eq('id',u.id).maybeSingle())}
     const md=u.user_metadata||{};
-    this.profile=Object.assign({full_name:md.full_name||'Member',phone:md.phone||'',email:u.email,kyc_status:'none',is_admin:false},p||{});
+    this.profile=Object.assign({full_name:md.full_name||'Member',phone:md.phone||'',email:u.email,kyc_status:'none',is_admin:false,avatar_path:null,notif_prefs:{}},p||{});
+    if(!this.profile.notif_prefs)this.profile.notif_prefs={};
     const name=this.profile.full_name;
     const h=document.getElementById('hdr');
     h.className='fixed top-0 w-full z-40 bg-surface/85 backdrop-blur-xl pt-safe shadow-[0_4px_20px_-2px_rgba(15,23,42,0.05)]';
-    h.innerHTML='<div class="h-16 px-margin flex items-center justify-between"><div class="flex items-center gap-space-sm min-w-0"><a href="dashboard.html" aria-label="Home" class="shrink-0"><img alt="Fran-Tech" class="h-10 w-auto object-contain" src="'+LOGO+'"/></a><span class="font-label-md text-label-md text-on-surface-variant border-l border-outline-variant pl-3 truncate">'+this.esc(title)+'</span></div><div class="flex items-center gap-space-sm"><button id="bell" aria-label="Notifications" class="relative w-11 h-11 rounded-full flex items-center justify-center text-on-surface-variant hover:text-primary press"><span class="material-symbols-outlined text-[24px]">notifications</span><span id="dot" class="hidden absolute top-2.5 right-2.5 w-2.5 h-2.5 rounded-full bg-error ring-2 ring-surface"></span></button><a href="profile.html" aria-label="Profile" class="w-9 h-9 rounded-full bg-primary-container text-on-primary flex items-center justify-center font-label-lg text-label-lg press">'+this.esc(this.initials(name))+'</a></div></div>';
+    h.innerHTML='<div class="h-16 px-margin flex items-center justify-between"><div class="flex items-center gap-space-sm min-w-0"><a href="dashboard.html" aria-label="Home" class="shrink-0"><img alt="Fran-Tech" class="h-10 w-auto object-contain" src="'+LOGO+'"/></a><span class="font-label-md text-label-md text-on-surface-variant border-l border-outline-variant pl-3 truncate">'+this.esc(title)+'</span></div><div class="flex items-center gap-space-sm"><button id="bell" aria-label="Notifications" class="relative w-11 h-11 rounded-full flex items-center justify-center text-on-surface-variant hover:text-primary press"><span class="material-symbols-outlined text-[24px]">notifications</span><span id="dot" class="hidden absolute top-2.5 right-2.5 w-2.5 h-2.5 rounded-full bg-error ring-2 ring-surface"></span></button><a id="hdrAv" href="profile.html" aria-label="Profile" class="w-9 h-9 rounded-full overflow-hidden bg-primary-container text-on-primary flex items-center justify-center font-label-lg text-label-lg press">'+this.avatarHTML(this.profile)+'</a></div></div>';
     document.getElementById('bell').onclick=()=>this.openNotifs();
     const verified=this.profile.kyc_status==='verified',adm=this.profile.is_admin;
     const it=(k,href,ic,lb)=>'<a href="'+href+'" data-k="'+k+'" class="press flex flex-col items-center justify-center w-12 h-12 rounded-full transition-colors '+(active===k?'text-primary font-label-md':'text-on-surface-variant hover:text-primary')+'"><span class="material-symbols-outlined text-[24px]"'+(active===k?' style="font-variation-settings:\'FILL\' 1"':'')+'>'+ic+'</span><span class="font-label-sm text-label-sm mt-0.5">'+lb+'</span></a>';
@@ -87,6 +141,14 @@ const App={
     n.className='fixed bottom-0 w-full z-40 pb-safe pointer-events-none';
     n.innerHTML='<div class="max-w-md mx-auto px-margin pb-space-sm pointer-events-auto"><div class="h-16 rounded-full bg-surface-container-lowest/95 backdrop-blur-xl shadow-[0_10px_25px_-4px_rgba(0,82,255,0.18)] flex items-center justify-around px-space-sm">'+it('home','dashboard.html','home','Home')+it('groups','groups.html','group','Groups')+'<div class="relative flex items-center justify-center"><a href="'+plus[0]+'" aria-label="'+plus[2]+'" class="-top-5 absolute w-14 h-14 rounded-full bg-primary-container text-on-primary flex items-center justify-center shadow-[0_10px_25px_-4px_rgba(0,82,255,0.4)] hover:bg-primary press '+(plus[3]?'pulse-ring':'')+'"><span class="material-symbols-outlined text-[30px]">'+plus[1]+'</span></a></div>'+it('wallet','#','account_balance_wallet','Wallet')+it('profile','profile.html','person','Profile')+'</div></div>';
     n.querySelector('[data-k="wallet"]').onclick=e=>{e.preventDefault();this.toast('Wallet opens once payments are connected.')};
+    // Floating support button
+    if(!document.getElementById('supBtn')){
+      const b=document.createElement('button');b.id='supBtn';b.type='button';b.setAttribute('aria-label','Chat with support');
+      b.className='press fixed right-4 z-30 w-12 h-12 rounded-full bg-surface-container-lowest text-primary shadow-[0_8px_24px_-4px_rgba(0,82,255,0.35)] flex items-center justify-center';
+      b.style.bottom='calc(92px + env(safe-area-inset-bottom,0px))';
+      b.innerHTML='<span class="material-symbols-outlined text-[26px]">support_agent</span>';
+      b.onclick=()=>this.openSupport();document.body.appendChild(b);
+    }
     document.body.classList.remove('invisible');
     (async()=>{try{const k='frantech_rem_'+u.id,day=new Date().toDateString();if(sessionStorage.getItem(k)!==day){await sb.rpc('refresh_my_reminders');sessionStorage.setItem(k,day)}}catch(e){}this.refreshBell()})();
     return {user:u,profile:this.profile,session};
