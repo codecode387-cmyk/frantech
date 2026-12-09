@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><title>Install check – Frantech Ajo</title>
+<link rel="manifest" href="/manifest.json"/>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:#f4f7f2;color:#131b2e;padding:18px}
+h1{font-size:20px;margin:0 0 4px}p.s{margin:0 0 14px;color:#555;font-size:14px}
+.row{background:#fff;border-radius:12px;padding:11px 13px;margin-bottom:8px;display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:1.4}
+.ic{font-weight:700;width:20px;flex:none}.ok .ic{color:#0a7a3d}.bad .ic{color:#c4211c}.warn .ic{color:#b7791f}
+.row small{display:block;color:#666;margin-top:2px;word-break:break-all}.bad small{color:#9b1c18}
+button{height:46px;border:0;border-radius:999px;background:#0052ff;color:#fff;font-weight:700;font-size:15px;padding:0 22px;margin:6px 6px 0 0}
+pre{background:#fff;border-radius:12px;padding:12px;font-size:12px;white-space:pre-wrap;word-break:break-all}
+</style></head><body>
+<h1>Install check</h1><p class="s">Open this page on the phone that cannot install the app. It tells you exactly what is wrong.</p>
+<div id="out"></div>
+<button id="again">Run again</button><button id="copy">Copy report</button>
+<pre id="rep"></pre>
+<script>
+const out=document.getElementById('out'),lines=[];
+const add=(state,title,detail)=>{lines.push((state==='ok'?'OK   ':state==='bad'?'FAIL ':'NOTE ')+title+(detail?' - '+detail:''));
+  const d=document.createElement('div');d.className='row '+state;d.innerHTML='<span class="ic">'+(state==='ok'?'✓':state==='bad'?'✗':'!')+'</span><div>'+title+(detail?'<small>'+detail.replace(/</g,'&lt;')+'</small>':'')+'</div>';out.appendChild(d)};
+let promptSeen=false;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();promptSeen=true});
+const ua=navigator.userAgent;
+async function head(url){try{const r=await fetch(url,{cache:'no-store',redirect:'follow'});return {ok:r.ok,status:r.status,type:r.headers.get('content-type')||'',redirected:r.redirected,r}}catch(e){return {ok:false,status:0,type:'',err:String(e)}}}
+function img(src){return new Promise(res=>{const i=new Image();i.onload=()=>res({w:i.naturalWidth,h:i.naturalHeight});i.onerror=()=>res(null);i.src=src+'?t='+Date.now()})}
+async function run(){
+  out.innerHTML='';lines.length=0;
+  add('ok','Address: '+location.origin);
+  location.protocol==='https:'||location.hostname==='localhost'?add('ok','Secure connection (https)'):add('bad','Not https','The app can only be installed from an https address.');
+  if(/vercel\.app$/.test(location.hostname)&&/-git-|-[a-z0-9]{9}-/.test(location.hostname))add('warn','This looks like a Vercel preview address','Preview addresses can be password protected, which blocks the install. Use your production address.');
+  // browser
+  const inApp=/FBAN|FBAV|Instagram|WhatsApp|Line\/|Twitter|TikTok|Snapchat|MicroMessenger|GSA\//i.test(ua);
+  const ios=/iphone|ipad|ipod/i.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  const android=/android/i.test(ua);
+  if(inApp)add('bad','You are inside another app\'s browser (WhatsApp, Instagram, Facebook, etc.)','Open the link in '+(ios?'Safari':'Chrome')+' instead. In-app browsers cannot install apps.');
+  if(ios){ /CriOS|FxiOS|EdgiOS/.test(ua)?add('warn','iPhone: you are not using Safari','Use Safari: tap Share, then Add to Home Screen. Other browsers only work on iOS 16.4 or newer.'):add('ok','iPhone Safari detected','Install by tapping Share, then Add to Home Screen.')}
+  if(android&&!/Chrome\//.test(ua))add('warn','Android: not using Chrome','Use Chrome (or Edge/Samsung Internet) to install.');
+  const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+  standalone?add('ok','You are already using the installed app'):add('ok','Running in the browser (not installed yet)');
+  // manifest
+  const m=await head('/manifest.json');let man=null;
+  if(!m.ok)add('bad','manifest.json could not be loaded (status '+m.status+')','Upload manifest.json to the main folder next to index.html. '+(m.status===401||m.status===403?'This status means your site is password protected (Vercel Authentication). Turn it off or use the production address.':''));
+  else{try{man=await m.r.json();add('ok','manifest.json loads','content-type: '+m.type)}catch(e){add('bad','manifest.json is not valid JSON','It returned a web page instead of the manifest. Check that the file is in the main folder and no rewrite rule is catching it.')}}
+  if(man){
+    ['name','short_name','start_url','display','icons'].forEach(k=>man[k]?0:add('bad','manifest is missing "'+k+'"'));
+    man.display==='standalone'||man.display==='fullscreen'?add('ok','display: '+man.display):add('bad','display must be standalone');
+    const ic=man.icons||[];let has192=false,has512=false;
+    for(const i of ic){
+      const u=new URL(i.src,location.origin).href,[w]=(i.sizes||'0x0').split('x').map(Number);
+      const h=await head(u),im=h.ok?await img(u):null;
+      if(!h.ok||!/image\//.test(h.type)||!im)add('bad','Icon missing or broken: '+i.src,'status '+h.status+', type '+(h.type||'none')+'. Upload this file to the main folder.');
+      else if(im.w!==w)add('bad','Icon size wrong: '+i.src,'manifest says '+w+' but the image is '+im.w+' px wide.');
+      else{add('ok','Icon OK: '+i.src+' ('+im.w+'x'+im.h+(i.purpose?', '+i.purpose:'')+')');if(w>=192&&(i.purpose||'any').includes('any'))has192=true;if(w>=512&&(i.purpose||'any').includes('any'))has512=true}
+    }
+    has192&&has512?add('ok','Has 192 and 512 px icons'):add('bad','Needs both a 192x192 and a 512x512 icon');
+    const s=await head(man.start_url||'/');s.ok?add('ok','Start page loads (status '+s.status+')'):add('bad','Start page does not load (status '+s.status+')');
+  }
+  // service worker
+  const sw=await head('/sw.js');
+  if(!sw.ok)add('bad','sw.js could not be loaded (status '+sw.status+')','Upload sw.js to the main folder next to index.html.');
+  else if(!/javascript/.test(sw.type))add('bad','sw.js is not served as JavaScript','content-type: '+sw.type);
+  else add('ok','sw.js loads');
+  if('serviceWorker' in navigator){
+    try{const reg=await navigator.serviceWorker.register('/sw.js');await navigator.serviceWorker.ready;
+      add('ok','Service worker is active','scope: '+reg.scope)}catch(e){add('bad','Service worker could not start',String(e.message||e))}
+  }else add('bad','This browser has no service worker support');
+  // prompt
+  await new Promise(r=>setTimeout(r,2500));
+  if(!ios&&!standalone)promptSeen?add('ok','The browser is ready to install (install prompt fired)','Go back to the app and tap Install app.'):add('warn','The browser has not offered the install prompt yet','If everything above is OK, reload this page once and wait a few seconds. If you installed before, uninstall the old one first.');
+  add('ok','Browser: '+ua);
+  document.getElementById('rep').textContent=lines.join('\n');
+}
+document.getElementById('again').onclick=run;
+document.getElementById('copy').onclick=()=>{navigator.clipboard&&navigator.clipboard.writeText(document.getElementById('rep').textContent).then(()=>alert('Report copied'))};
+run();
+</script></body></html>
