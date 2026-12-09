@@ -98,9 +98,9 @@
       if(r.error){s.disabled=false;s.textContent='Post group';return bad(r.error.message)}
       const r2=await sb.from('group_accounts').insert({group_id:r.data.id,bank_name:b,account_number:an,account_name:anm});
       if(r2.error){await sb.from('groups').delete().eq('id',r.data.id);s.disabled=false;s.textContent='Post group';return bad(r2.error.message)}
-      const r3=await sb.rpc('admin_set_group_info',{p_group:r.data.id,p_description:d,p_rules:ru});
+      const r3=await sb.rpc('publish_group',{p_group:r.data.id,p_description:d,p_rules:ru});
       showForm=false;
-      r3.error?App.toast('Group posted, but the details were not saved: '+r3.error.message,false):App.toast('Group posted. Members can now see it.');
+      r3.error?App.toast('Group posted, but the details were not saved: '+r3.error.message,false):App.toast('Group posted. Members were notified.');
       load();
     };
   }
