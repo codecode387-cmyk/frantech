@@ -32,6 +32,7 @@
       sb.rpc('groups_info')]);
     g=(o.data||[]).find(x=>x.id===gid);acct=a.data;me=m.data;roster=r.data||[];contribs=c.data||[];payouts=p.data||[];
     info=(gi.data||[]).find(x=>x.id===gid)||{};
+    if(g)g.payout_amount=info.payout_amount;
     if(!g||!me){location.replace('groups.html');return}
     draw();
   }
@@ -46,7 +47,7 @@
   }
 
   function draw(){
-    const cur=App.cur(g),pot=g.contribution_amount*g.max_members,per=App.per(g);
+    const cur=App.cur(g),pot=App.pot(g),per=App.per(g);
     const stat={open:['Waiting for members','bg-surface-container-high text-on-surface-variant'],active:['Running','bg-secondary-fixed/40 text-secondary'],completed:['Completed','bg-primary-fixed text-primary']}[g.status];
     const myTurn=g.status!=='open'?App.due(g,me.slot):null;
     let h='';
@@ -61,7 +62,7 @@
     for(let k=1;k<=g.max_members;k++){
       const st=g.status==='open'?{t:'upcoming'}:stateOf(k,cur),paid=payouts.find(x=>x.period===k),rc=roster.find(x=>x.slot===k);
       const dueTxt=g.status==='open'?'Starts when the group is full':'Due '+App.fmtDate(App.due(g,k));
-      const chip={confirmed:['Paid','bg-secondary-fixed text-on-secondary-fixed','check_circle'],review:['In review','bg-primary-fixed text-primary','hourglass_top'],rejected:['Rejected','bg-error-container text-on-error-container','error'],due:['Due','bg-error-container text-on-error-container','schedule'],upcoming:['Upcoming','bg-surface-container-high text-on-surface-variant','event']}[st.t];
+      const chip={confirmed:['Paid','bg-secondary-fixed text-on-secondary-fixed','check_circle'],review:['Checking payment','bg-primary-fixed text-primary','hourglass_top'],rejected:['Rejected','bg-error-container text-on-error-container','error'],due:['Due','bg-error-container text-on-error-container','schedule'],upcoming:['Upcoming','bg-surface-container-high text-on-surface-variant','event']}[st.t];
       const btn=(st.t==='due'||st.t==='rejected')?'<button data-up="'+k+'" class="press mt-2 w-full h-10 rounded-full bg-primary-container text-on-primary font-label-md text-label-md flex items-center justify-center gap-1.5" type="button"><span class="material-symbols-outlined text-[18px]">upload</span>'+(st.t==='rejected'?'Upload a new receipt':'Upload receipt')+'</button>':'';
       h+='<div class="rise rounded-xl bg-surface-container-lowest p-3.5 shadow-sm '+(k===cur&&g.status==='active'?'ring-2 ring-primary-container':'')+'" style="--i:'+Math.min(k+2,9)+'"><div class="flex items-center justify-between gap-2"><div class="flex items-center gap-3 min-w-0"><div class="w-10 h-10 rounded-full bg-surface-container text-on-surface flex items-center justify-center font-label-lg text-label-lg shrink-0">'+k+'</div><div class="min-w-0"><p class="font-label-lg text-label-lg truncate">Period '+k+(k===me.slot?' · <span class="text-primary">your turn</span>':'')+'</p><p class="font-body-sm text-body-sm text-on-surface-variant">'+dueTxt+'</p></div></div><span class="px-2.5 py-1 rounded-full font-label-sm text-label-sm font-semibold flex items-center gap-1 shrink-0 '+chip[1]+'"><span class="material-symbols-outlined text-[14px]">'+chip[2]+'</span>'+chip[0]+'</span></div>'+
         '<p class="font-body-sm text-body-sm text-on-surface-variant mt-1.5">Receiver: <strong class="text-on-surface">'+App.esc(rc?rc.full_name:'—')+'</strong>'+(paid?' · <span class="text-secondary font-semibold">Payout sent</span>':'')+'</p>'+
