@@ -25,18 +25,17 @@
     <input id="avFile" type="file" accept="image/*" class="hidden"/>
   </section>
 
-  <!-- Address -->
+  <!-- Address + emergency contact (the emergency fields are added by settings-extra.js) -->
   <section id="address" class="rise rounded-xl bg-surface-container-lowest p-space-md shadow-[0_4px_20px_-2px_rgba(15,23,42,0.05)]" style="--i:2">
-    <div class="flex items-start justify-between gap-2 mb-3"><div><h2 class="font-headline-sm text-headline-sm">Home address</h2><p class="font-body-sm text-body-sm text-on-surface-variant">We check your phone's location to confirm you are in the state you enter.</p></div><span id="addrChip"></span></div>
+    <div class="flex items-start justify-between gap-2 mb-3"><div><h2 class="font-headline-sm text-headline-sm">Home address</h2><p class="font-body-sm text-body-sm text-on-surface-variant">Saved to your account. It stays here until you change it.</p></div><span id="addrChip"></span></div>
     <div class="flex flex-col gap-3">
       <div><label class="font-label-md text-label-md block mb-1" for="ad">Street address</label><input id="ad" autocomplete="street-address" placeholder="e.g. 12 Adeola Odeku Street" class="w-full h-12 px-4 rounded-xl bg-surface-container-low text-on-surface font-body-md text-body-md outline-none focus:ring-2 focus:ring-primary-container"/></div>
       <div class="grid grid-cols-2 gap-3">
         <div><label class="font-label-md text-label-md block mb-1" for="ct">City / Area</label><input id="ct" autocomplete="address-level2" placeholder="e.g. Ikeja" class="w-full h-12 px-4 rounded-xl bg-surface-container-low text-on-surface font-body-md text-body-md outline-none focus:ring-2 focus:ring-primary-container"/></div>
         <div><label class="font-label-md text-label-md block mb-1" for="st">State</label><select id="st" class="w-full h-12 px-3 rounded-xl bg-surface-container-low text-on-surface font-body-md text-body-md outline-none focus:ring-2 focus:ring-primary-container"></select></div>
       </div>
-      <div class="rounded-lg bg-surface-container-low p-3 flex gap-2"><span class="material-symbols-outlined text-primary text-[20px]">my_location</span><p class="font-body-sm text-body-sm text-on-surface-variant">When you tap the button, your browser will ask to use your location. You must <strong class="text-on-surface">allow</strong> it for the address to be saved. Be at your home address, with GPS on.</p></div>
       <p id="addrErr" class="font-body-sm text-body-sm text-error min-h-[16px]"></p>
-      <button id="addrBtn" class="press h-[52px] rounded-full bg-primary-container text-on-primary font-label-lg text-label-lg flex items-center justify-center gap-2" type="button"><span class="material-symbols-outlined text-[20px]">location_on</span><span id="addrBtnT">Verify location &amp; save</span></button>
+      <button id="addrBtn" class="press h-[52px] rounded-full bg-primary-container text-on-primary font-label-lg text-label-lg flex items-center justify-center gap-2" type="button"><span class="material-symbols-outlined text-[20px]">save</span><span id="addrBtnT">Save my details</span></button>
     </div>
   </section>
 
@@ -101,41 +100,9 @@
     }catch(err){say('avMsg','Could not upload. Check your connection and try again.')}
   };
 
-  // ---- address + location check ----
+  // ---- address: fill the state list. Saving, emergency contact and loading are handled by settings-extra.js ----
   $('st').innerHTML='<option value="">Select state</option>'+STATES.map(s=>'<option>'+s+'</option>').join('');
   $('ad').value=S.address_line||'';$('ct').value=S.address_city||'';$('st').value=S.address_state||'';
-  const paintChip=()=>{$('addrChip').innerHTML=S.address_verified?'<span class="px-2.5 py-1 rounded-full bg-secondary-fixed text-on-secondary-fixed font-label-sm text-label-sm font-semibold flex items-center gap-1"><span class="material-symbols-outlined text-[14px]" style="font-variation-settings:\'FILL\' 1">check_circle</span>Verified</span>':'<span class="px-2.5 py-1 rounded-full bg-surface-container-high text-on-surface-variant font-label-sm text-label-sm font-semibold">Not verified</span>';
-    $('addrBtnT').textContent=S.address_verified?'Update & verify again':'Verify location & save'};paintChip();
-  const norm=s=>String(s||'').toLowerCase().replace(/\bstate\b/g,'').replace(/[^a-z ]/g,'').replace(/\s+/g,' ').trim();
-  const FCT=['federal capital territory','fct','abuja','fct abuja'];
-  const same=(a,b)=>{a=norm(a);b=norm(b);return !!a&&!!b&&(a===b||(FCT.includes(a)&&FCT.includes(b)))};
-  const bad=t=>{$('addrErr').textContent=t;const c=$('address');c.classList.remove('shake');void c.offsetWidth;c.classList.add('shake')};
-  const resetBtn=()=>{$('addrBtn').disabled=false;$('addrBtn').innerHTML='<span class="material-symbols-outlined text-[20px]">location_on</span><span id="addrBtnT">'+(S.address_verified?'Update & verify again':'Verify location & save')+'</span>'};
-
-  $('addrBtn').onclick=async()=>{
-    const line=$('ad').value.trim(),city=$('ct').value.trim(),state=$('st').value;$('addrErr').textContent='';
-    if(line.length<5)return bad('Enter your street address.');
-    if(city.length<2)return bad('Enter your city or area.');
-    if(!state)return bad('Select your state.');
-    if(!navigator.geolocation)return bad('This device cannot share its location, so the address cannot be verified.');
-    const b=$('addrBtn');b.disabled=true;b.innerHTML='<span class="material-symbols-outlined animate-spin text-[20px]">progress_activity</span><span>Checking your location…</span>';
-    let pos;
-    try{pos=await new Promise((ok,no)=>navigator.geolocation.getCurrentPosition(ok,no,{enableHighAccuracy:true,timeout:20000,maximumAge:0}))}
-    catch(e){resetBtn();return bad(e.code===1?'Location access was blocked. Allow location for this site in your browser settings, then try again. Your address cannot be saved without it.':e.code===3?'Getting your location took too long. Turn on GPS and try again.':'We could not get your location. Turn on GPS and try again.')}
-    if(pos.coords.accuracy>3000){resetBtn();return bad('Your location is not precise enough. Turn on GPS / precise location and try again.')}
-    let a;
-    try{
-      const r=await fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&zoom=14&accept-language=en&lat='+pos.coords.latitude+'&lon='+pos.coords.longitude);
-      if(!r.ok)throw 0;a=(await r.json()).address||{};
-    }catch(e){resetBtn();return bad('We could not check your location right now. Try again in a moment.')}
-    if(a.country_code&&a.country_code!=='ng'){resetBtn();return bad('Your device is outside Nigeria. Go to your home address and try again.')}
-    const found=a.state||a.region||'';
-    if(!same(found,state)){resetBtn();return bad('Your device is in '+(found||'another area')+', but you selected '+state+'. Go to your home address to verify, or correct the state.')}
-    const r2=await sb.rpc('save_my_address',{p_line:line,p_city:city,p_state:state,p_lat:Math.round(pos.coords.latitude*1000)/1000,p_lng:Math.round(pos.coords.longitude*1000)/1000});
-    if(r2.error){resetBtn();return bad('Could not save your address. '+r2.error.message)}
-    S=Object.assign(S,{address_line:line,address_city:city,address_state:state,address_verified:true});
-    paintChip();resetBtn();App.toast('Address verified and saved.');
-  };
 
   // ---- appearance ----
   const T=[['light','light_mode','Light'],['dark','dark_mode','Dark'],['system','contrast','System']];
@@ -161,4 +128,6 @@
   $('instBtn').onclick=()=>App.installApp();
   if(location.hash==='#notifications')setTimeout(()=>$('notifications').scrollIntoView({behavior:'smooth',block:'start'}),400);
 })();
-</script></body></html>
+</script>
+<script src="settings-extra.js"></script>
+</body></html>
