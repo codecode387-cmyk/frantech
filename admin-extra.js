@@ -1,4 +1,6 @@
-/* admin-extra.js: phone-friendly menu + Users + Staff sections for admin.html */
+/* admin-extra.js: phone-friendly menu + Users + Staff sections for admin.html
+   FIX: it no longer depends on window.sb / window.App, and it only hides the
+   original tabs AFTER the menu has been built, so the admin page can never be left without navigation. */
 (function(){
   const $=id=>document.getElementById(id);
   const esc=s=>App.esc(s==null?'':String(s));
@@ -6,10 +8,6 @@
   const card='rounded-xl bg-surface-container-lowest p-space-md shadow-[0_4px_20px_-2px_rgba(15,23,42,0.05)]';
   const inp='class="w-full h-12 px-4 rounded-xl bg-surface-container-low text-on-surface font-body-md text-body-md outline-none focus:ring-2 focus:ring-primary-container"';
   let cur=location.hash==='#chats'?'chats':'groups',owner=false,drawer,bar;
-
-  const st=document.createElement('style');
-  st.textContent='#tabs{display:none!important}#fm-drawer{transition:opacity .2s}#fm-drawer.off{opacity:0;pointer-events:none}#fm-drawer.off aside{transform:translateX(-100%)}#fm-drawer aside{transition:transform .25s}details>summary{list-style:none}details>summary::-webkit-details-marker{display:none}details[open] .fm-chev{transform:rotate(180deg)}';
-  document.head.appendChild(st);
 
   const badge=k=>{const b=document.querySelector('#tabs [data-t="'+k+'"] span');return b?b.textContent.trim():''};
   function paint(){
@@ -27,15 +25,18 @@
   const open=()=>{paint();drawer.classList.remove('off')},close=()=>drawer.classList.add('off');
 
   function go(k){
-    cur=k;close();paint();
+    cur=k;close();
     const native=document.querySelector('#tabs [data-t="'+(k==='users'||k==='staff'?'groups':k)+'"]');
-    if(native)native.click();          // runs the original screen (and stops chat polling)
+    if(native)native.click();          // runs the original admin screen (and stops chat polling)
     if(k==='users')users();
     if(k==='staff')staff();
     paint();window.scrollTo(0,0);
   }
 
   function mount(){
+    const st=document.createElement('style');
+    st.textContent='#fm-drawer{transition:opacity .2s}#fm-drawer.off{opacity:0;pointer-events:none}#fm-drawer.off aside{transform:translateX(-100%)}#fm-drawer aside{transition:transform .25s}details>summary{list-style:none}details>summary::-webkit-details-marker{display:none}details[open] .fm-chev{transform:rotate(180deg)}';
+    document.head.appendChild(st);
     const tabs=$('tabs');
     bar=document.createElement('div');bar.className='flex items-center gap-3';
     bar.innerHTML='<button id="fm-open" class="press relative h-11 px-4 rounded-full bg-primary-container text-on-primary flex items-center gap-2 font-label-lg text-label-lg shrink-0" type="button"><span class="material-symbols-outlined text-[22px]">menu</span>Menu<span id="fm-dot" class="hidden absolute -top-0.5 -right-0.5 w-3 h-3 rounded-full bg-error ring-2 ring-surface"></span></button><p id="fm-cur" class="font-headline-sm text-headline-sm flex-1 truncate"></p>';
@@ -47,18 +48,25 @@
     document.body.appendChild(drawer);
     $('fm-open').onclick=open;$('fm-x').onclick=close;drawer.onclick=e=>{if(e.target===drawer)close()};
     drawer.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));
-    sb.rpc('fa_is_owner').then(r=>{owner=r.data===true;paint()});
+    // hide the old tab strip only now that the menu exists
+    tabs.style.display='none';
+    sb.rpc('fa_is_owner').then(r=>{owner=r.data===true;paint()},()=>{});
     paint();setInterval(paint,4000);
+    if(cur==='chats'){const n=document.querySelector('#tabs [data-t="chats"]');if(n)n.click()}
   }
-  const wait=setInterval(()=>{if(window.sb&&window.App&&$('tabs')&&$('tabs').querySelector('button')){clearInterval(wait);mount()}},150);
+  const wait=setInterval(()=>{
+    let ready=false;
+    try{ready=typeof sb!=='undefined'&&typeof App!=='undefined'&&$('tabs')&&$('tabs').querySelector('button')}catch(e){}
+    if(ready){clearInterval(wait);try{mount()}catch(e){console.error('admin menu failed',e);const t=$('tabs');if(t)t.style.display=''}}
+  },150);
 
-  // ---------------- Users ----------------
+  // ---------------- Users (address, emergency contact, location) ----------------
   async function users(){
     const body=$('body');
     body.innerHTML='<div class="shimmer h-24 rounded-xl"></div><div class="shimmer h-24 rounded-xl"></div>';
     const {data,error}=await sb.rpc('admin_user_list');
     if(cur!=='users')return;
-    if(error){body.innerHTML='<div class="rounded-xl bg-error-container text-on-error-container p-4 font-body-md text-body-md">Run staff-and-details-setup.sql in Supabase first.<br><span class="font-body-sm text-body-sm">'+esc(error.message)+'</span></div>';return}
+    if(error){body.innerHTML='<div class="rounded-xl bg-error-container text-on-error-container p-4 font-body-md text-body-md">Run staff-and-details-setup.sql in Supabase first.<br><span class="font-body-sm text-body-sm break-words">'+esc(error.message)+'</span></div>';return}
     body.innerHTML='<input id="uq" '+inp+' placeholder="Search name, phone, email or state"/><p id="uc" class="font-body-sm text-body-sm text-on-surface-variant px-1"></p><div id="ul" class="flex flex-col gap-space-sm"></div>';
     const list=(q)=>{
       q=(q||'').toLowerCase();
@@ -95,7 +103,7 @@
     if(error){body.innerHTML='<div class="rounded-xl bg-error-container text-on-error-container p-4 font-body-md text-body-md">'+esc(error.message)+'</div>';return}
     const chip={owner:'bg-primary-fixed text-primary',active:'bg-secondary-fixed text-on-secondary-fixed',blocked:'bg-error-container text-on-error-container',invited:'bg-surface-container-high text-on-surface-variant'};
     body.innerHTML='<div class="'+card+' flex flex-col gap-3"><p class="font-label-lg text-label-lg">Invite a staff member</p><p class="font-body-sm text-body-sm text-on-surface-variant -mt-2">They get admin access when they sign up or log in with this email.</p><input id="se" type="email" '+inp+' placeholder="staff@email.com" autocomplete="off"/><button id="si" class="press h-12 rounded-full bg-primary-container text-on-primary font-label-lg text-label-lg" type="button">Send invite</button></div>'+
-      (data||[]).map(s=>'<div class="'+card+' flex items-center gap-3"><div class="min-w-0 flex-1"><p class="font-label-lg text-label-lg truncate">'+esc(s.full_name||s.email)+'</p><p class="font-body-sm text-body-sm text-on-surface-variant truncate">'+esc(s.email)+'</p></div><span class="px-2.5 py-1 rounded-full font-label-sm text-label-sm font-semibold '+(chip[s.status]||'')+'">'+esc(s.status)+'</span>'+
+      (data||[]).map(s=>'<div class="'+card+' flex flex-wrap items-center gap-3"><div class="min-w-0 flex-1 basis-40"><p class="font-label-lg text-label-lg truncate">'+esc(s.full_name||s.email)+'</p><p class="font-body-sm text-body-sm text-on-surface-variant truncate">'+esc(s.email)+'</p></div><span class="px-2.5 py-1 rounded-full font-label-sm text-label-sm font-semibold '+(chip[s.status]||'')+'">'+esc(s.status)+'</span>'+
         (s.kind==='invite'?'<button data-cancel="'+esc(s.email)+'" class="press px-3 py-2 rounded-full bg-surface-container-low text-on-surface-variant font-label-md text-label-md" type="button">Cancel</button>':
          s.status==='owner'?'':'<button data-blk="'+s.user_id+':'+(s.status==='blocked'?0:1)+'" class="press px-3 py-2 rounded-full '+(s.status==='blocked'?'bg-primary-container text-on-primary':'bg-error-container text-on-error-container')+' font-label-md text-label-md" type="button">'+(s.status==='blocked'?'Unblock':'Block')+'</button>')+'</div>').join('');
     $('si').onclick=async()=>{
