@@ -54,6 +54,7 @@
       '<div><label class="font-label-md text-label-md block mb-1">Contribution amount (₦)</label><input id="ga" '+inp+' inputmode="numeric" placeholder="e.g. 10000"/></div>'+
       '<div><label class="font-label-md text-label-md block mb-1">How often do members pay?</label><div class="relative grid grid-cols-2 p-1 rounded-full bg-surface-container-low"><div id="fp" class="absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-full bg-primary-container shadow transition-transform duration-300"></div><button type="button" data-f="weekly" class="relative z-10 py-2 font-label-md text-label-md">Weekly</button><button type="button" data-f="monthly" class="relative z-10 py-2 font-label-md text-label-md">Monthly</button></div></div>'+
       '<div><label class="font-label-md text-label-md block mb-1">Number of members</label><input id="gm" '+inp+' inputmode="numeric" placeholder="e.g. 10"/><p id="gh" class="font-body-sm text-body-sm text-on-surface-variant mt-1"></p></div>'+
+      '<div><label class="font-label-md text-label-md block mb-1">Amount each member RECEIVES on their turn (₦)</label><input id="gp" '+inp+' inputmode="numeric" placeholder="e.g. 100000"/><p id="gph" class="font-body-sm text-body-sm text-on-surface-variant mt-1"></p></div>'+
       '<p class="font-label-lg text-label-lg pt-1">Account members will pay into</p>'+
       '<div><label class="font-label-md text-label-md block mb-1">Bank</label><input id="gb" list="banks" '+inp+'/></div><div><label class="font-label-md text-label-md block mb-1">Account number</label><input id="gn" '+inp+' inputmode="numeric" maxlength="10"/></div><div><label class="font-label-md text-label-md block mb-1">Account name</label><input id="gan" '+inp+'/></div>'+
       '<p id="ge" class="font-body-sm text-body-sm text-error min-h-[16px]"></p><button id="gs" class="press h-[52px] rounded-full bg-primary-container text-on-primary font-label-lg text-label-lg" type="button">Post group</button></form>';
@@ -62,7 +63,8 @@
       const badge={open:['Open','bg-secondary-fixed/40 text-secondary'],active:['Running','bg-primary-fixed text-primary'],completed:['Completed','bg-surface-container-high text-on-surface-variant']}[g.status];
       return '<div class="rise '+card+'" style="--i:'+Math.min(i,6)+'"><div class="flex items-start justify-between gap-2"><div class="min-w-0"><h3 class="font-headline-sm text-headline-sm truncate">'+App.esc(g.title)+'</h3><p class="font-body-sm text-body-sm text-on-surface-variant">'+App.money(g.contribution_amount)+' per '+App.per(g)+' · '+mem.length+'/'+g.max_members+' joined</p></div><span class="px-2.5 py-1 rounded-full font-label-sm text-label-sm font-semibold '+badge[1]+'">'+badge[0]+'</span></div>'+
         (g.description?'<p class="font-body-sm text-body-sm text-on-surface-variant mt-2 line-clamp-2">'+App.esc(g.description)+'</p>':'')+
-        (ac?'<p class="font-body-sm text-body-sm text-on-surface-variant mt-2">Pay to: <strong class="text-on-surface">'+App.esc(ac.bank_name)+' · '+App.esc(ac.account_number)+' · '+App.esc(ac.account_name)+'</strong></p>':'')+
+        '<p class="font-body-sm text-body-sm text-on-surface-variant mt-2">Each member receives <strong class="text-on-surface">'+App.money(App.pot(g))+'</strong> on their turn'+(g.status!=='completed'?' <button data-pe="'+g.id+'" class="text-primary font-semibold underline" type="button">Edit</button>':'')+'</p>'+
+        (ac?'<p class="font-body-sm text-body-sm text-on-surface-variant mt-1">Pay to: <strong class="text-on-surface">'+App.esc(ac.bank_name)+' · '+App.esc(ac.account_number)+' · '+App.esc(ac.account_name)+'</strong></p>':'')+
         (g.start_date?'<p class="font-body-sm text-body-sm text-on-surface-variant">Started '+App.fmtDate(new Date(g.start_date+'T00:00:00'))+'</p>':'')+
         '<div class="flex flex-wrap gap-2 mt-3"><button data-mem="'+g.id+'" class="press px-3.5 py-2 rounded-full bg-surface-container-low text-primary font-label-md text-label-md" type="button">'+(openMembers[g.id]?'Hide members':'Members ('+mem.length+')')+'</button>'+
         (g.status==='open'?'<button data-start="'+g.id+'" '+(full?'':'disabled')+' class="press px-3.5 py-2 rounded-full bg-primary-container text-on-primary font-label-md text-label-md '+(full?'':'opacity-50')+'" type="button">Start group</button><button data-del="'+g.id+'" class="press px-3.5 py-2 rounded-full bg-error-container text-on-error-container font-label-md text-label-md" type="button">Delete</button>':'')+'</div>'+
@@ -74,6 +76,7 @@
     $('nf').onclick=()=>{showForm=!showForm;drawGroups()};
     if(showForm)wireForm();
     body.querySelectorAll('[data-mem]').forEach(b=>b.onclick=()=>{openMembers[b.dataset.mem]=!openMembers[b.dataset.mem];drawGroups()});
+    body.querySelectorAll('[data-pe]').forEach(b=>b.onclick=async()=>{const g=D.groups.find(x=>x.id===b.dataset.pe);const v=prompt('How much will each member receive on their turn? (₦)',String(App.pot(g)));if(v===null)return;const n=+String(v).replace(/\D/g,'');if(!n)return App.toast('Enter a valid amount.',false);const {error}=await sb.rpc('admin_set_payout',{p_group:g.id,p_amount:n});error?App.toast(error.message,false):(App.toast('Payout amount updated.'),load())});
     body.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{if(!confirm('Delete this group and its members?'))return;const {error}=await sb.from('groups').delete().eq('id',b.dataset.del);error?App.toast(error.message,false):(App.toast('Group deleted.'),load())});
     body.querySelectorAll('[data-start]').forEach(b=>b.onclick=()=>{
       const box=$('st-'+b.dataset.start),t=new Date().toLocaleDateString('en-CA',{timeZone:'Africa/Lagos'});
@@ -84,13 +87,20 @@
   function wireForm(){
     const paint=()=>{$('fp').style.transform=freq==='weekly'?'none':'translateX(100%)';body.querySelectorAll('[data-f]').forEach(b=>b.className='relative z-10 py-2 font-label-md text-label-md '+(b.dataset.f===freq?'text-on-primary':'text-on-surface-variant'))};
     body.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{freq=b.dataset.f;paint();hint()});paint();
-    const hint=()=>{const a=+$('ga').value.replace(/\D/g,''),n=+$('gm').value;$('gh').textContent=(a&&n>1)?'Runs for '+n+' '+(freq==='weekly'?'weeks':'months')+'. Each member receives '+App.money(a*n)+' on their turn.':''};
+    let gpTouched=false;
+    const hint=()=>{const a=+$('ga').value.replace(/\D/g,''),n=+$('gm').value,pot=a*n;
+      $('gh').textContent=(a&&n>1)?'Runs for '+n+' '+(freq==='weekly'?'weeks':'months')+'. Members pay in '+App.money(pot)+' in total per turn.':'';
+      if(!gpTouched&&pot)$('gp').value=pot;
+      const p=+$('gp').value.replace(/\D/g,'');
+      $('gph').textContent=!pot||!p?'':(p===pot?'Each member receives the full amount collected.':(p<pot?'You keep '+App.money(pot-p)+' per turn (service fee).':'Warning: members would receive '+App.money(p-pot)+' MORE than the group collects.'))};
+    $('gp').oninput=()=>{gpTouched=true;hint()};
     $('ga').oninput=hint;$('gm').oninput=hint;$('gn').oninput=e=>e.target.value=e.target.value.replace(/\D/g,'').slice(0,10);
     $('gs').onclick=async()=>{
       const t=$('gt').value.trim(),d=$('gd').value.trim(),ru=$('gr').value.trim(),a=+$('ga').value.replace(/\D/g,''),n=+$('gm').value,b=$('gb').value.trim(),an=$('gn').value,anm=$('gan').value.trim(),e=$('ge');
       const bad=x=>{e.textContent=x;const f=$('gf');f.classList.remove('shake');void f.offsetWidth;f.classList.add('shake')};
       if(t.length<3)return bad('Enter a group name.');if(d.length<10)return bad('Write a short description so members know what the group is about.');
       if(!a)return bad('Enter the contribution amount.');
+      const pay=+$('gp').value.replace(/\D/g,'');if(!pay)return bad('Enter how much each member receives on their turn.');
       if(!(n>=2&&n<=60))return bad('Members must be between 2 and 60.');if(b.length<2)return bad('Enter the bank.');
       if(!/^\d{10}$/.test(an))return bad('Account number must be 10 digits.');if(anm.length<2)return bad('Enter the account name.');
       const s=$('gs');s.disabled=true;s.textContent='Posting…';e.textContent='';
@@ -98,7 +108,7 @@
       if(r.error){s.disabled=false;s.textContent='Post group';return bad(r.error.message)}
       const r2=await sb.from('group_accounts').insert({group_id:r.data.id,bank_name:b,account_number:an,account_name:anm});
       if(r2.error){await sb.from('groups').delete().eq('id',r.data.id);s.disabled=false;s.textContent='Post group';return bad(r2.error.message)}
-      const r3=await sb.rpc('publish_group',{p_group:r.data.id,p_description:d,p_rules:ru});
+      const r3=await sb.rpc('publish_group',{p_group:r.data.id,p_description:d,p_rules:ru,p_payout:pay});
       showForm=false;
       r3.error?App.toast('Group posted, but the details were not saved: '+r3.error.message,false):App.toast('Group posted. Members were notified.');
       load();
@@ -201,24 +211,35 @@
   }
 
   // ---------------- Payouts ----------------
+  const openPay={};
   function drawPayouts(){
-    const act=D.groups.filter(g=>g.status==='active');
-    if(!act.length){body.innerHTML='<div class="rise '+card+' text-center py-8"><span class="material-symbols-outlined text-outline text-[36px]">payments</span><p class="font-headline-sm text-headline-sm mt-2">No running groups</p><p class="font-body-sm text-body-sm text-on-surface-variant">Payouts show here once a group has started.</p></div>';return}
-    body.innerHTML=act.map(g=>{
-      const cur=App.cur(g),mem=D.members.filter(m=>m.group_id===g.id);
+    const order={active:0,open:1,completed:2};
+    const gs=D.groups.slice().sort((a,b)=>(order[a.status]??3)-(order[b.status]??3));
+    if(!gs.length){body.innerHTML='<div class="rise '+card+' text-center py-8"><span class="material-symbols-outlined text-outline text-[36px]">payments</span><p class="font-headline-sm text-headline-sm mt-2">No groups yet</p><p class="font-body-sm text-body-sm text-on-surface-variant">Post a group and its payout list will show here.</p></div>';return}
+    body.innerHTML=gs.map(g=>{
+      const cur=App.cur(g),mem=D.members.filter(m=>m.group_id===g.id),amt=App.pot(g);
+      const expanded=openPay[g.id]===undefined?g.status==='active':openPay[g.id];
+      const badge={open:['Open','bg-secondary-fixed/40 text-secondary'],active:['Running','bg-primary-fixed text-primary'],completed:['Completed','bg-surface-container-high text-on-surface-variant']}[g.status]||['—',''];
       let rows='';
-      for(let k=cur;k>=1;k--){
-        const r=mem.find(m=>m.slot===k),paid=D.payouts.find(p=>p.group_id===g.id&&p.period===k);
-        const ok=D.contribs.filter(c=>c.group_id===g.id&&c.period===k&&c.status==='confirmed'),waiting=mem.filter(m=>!ok.some(c=>c.user_id===m.user_id));
-        rows+='<div class="rounded-xl bg-surface-container-low p-3"><div class="flex items-center justify-between gap-2"><p class="font-label-lg text-label-lg">Period '+k+' → #'+k+' '+App.esc(r?r.full_name:'—')+'</p><span class="font-label-sm text-label-sm font-semibold '+(ok.length===g.max_members?'text-secondary':'text-on-surface-variant')+'">'+ok.length+'/'+g.max_members+' paid</span></div>'+
-          (r?'<div class="flex items-center justify-between mt-1"><p class="font-body-sm text-body-sm text-on-surface-variant">'+App.esc(r.bank_name)+' · <strong class="text-on-surface">'+App.esc(r.account_number)+'</strong> · '+App.esc(r.account_name)+'</p><button data-cp="'+r.account_number+'" class="press text-primary" type="button" aria-label="Copy account number"><span class="material-symbols-outlined text-[18px]">content_copy</span></button></div>':'')+
-          (waiting.length&&!paid?'<p class="font-body-sm text-body-sm text-error mt-1">Waiting on: '+waiting.map(m=>App.esc(m.full_name)).join(', ')+'</p>':'')+
-          '<p class="font-label-md text-label-md mt-1.5">Amount: '+App.money(g.contribution_amount*g.max_members)+'</p>'+
-          (paid?'<p class="font-label-md text-label-md text-secondary mt-1 flex items-center gap-1"><span class="material-symbols-outlined text-[16px]" style="font-variation-settings:\'FILL\' 1">check_circle</span>Payout sent '+App.ago(paid.sent_at)+'</p>':'<button data-po="'+g.id+':'+k+':'+(ok.length<g.max_members?1:0)+'" class="press mt-2 w-full h-11 rounded-full '+(ok.length<g.max_members?'bg-surface-container-high text-on-surface':'bg-primary-container text-on-primary')+' font-label-md text-label-md" type="button">'+(ok.length<g.max_members?'Mark payout sent anyway':'Mark payout sent')+'</button>')+'</div>';
+      if(expanded){
+        for(let k=1;k<=g.max_members;k++){
+          const r=mem.find(m=>m.slot===k),paid=D.payouts.find(p=>p.group_id===g.id&&p.period===k);
+          const ok=D.contribs.filter(c=>c.group_id===g.id&&c.period===k&&c.status==='confirmed'),waiting=mem.filter(m=>!ok.some(c=>c.user_id===m.user_id));
+          const started=g.status!=='open'&&g.start_date,dueD=started?App.due(g,k):null,dd=dueD?App.daysTo(dueD):null,isNow=started&&k<=cur;
+          const when=!started?'Starts when the group is full':(dd===0?'Due today':(dd<0?'Was due '+App.fmtDate(dueD):'Due '+App.fmtDate(dueD)+' (in '+dd+' day'+(dd>1?'s':'')+')'));
+          const state=paid?'<span class="font-label-sm text-label-sm font-semibold text-secondary flex items-center gap-1"><span class="material-symbols-outlined text-[16px]" style="font-variation-settings:\'FILL\' 1">check_circle</span>Payout sent '+App.ago(paid.sent_at)+'</span>':(isNow?'<span class="px-2 py-0.5 rounded-full bg-error-container text-on-error-container font-label-sm text-label-sm font-semibold">Pay now</span>':'<span class="font-label-sm text-label-sm text-on-surface-variant">Upcoming</span>');
+          rows+='<div class="rounded-xl '+(isNow&&!paid?'bg-primary-fixed/50 ring-1 ring-primary-container':'bg-surface-container-low')+' p-3"><div class="flex items-start justify-between gap-2"><div class="flex items-center gap-2.5 min-w-0"><span class="w-8 h-8 rounded-full '+(r?'bg-primary-container text-on-primary':'bg-surface-container-high text-outline')+' flex items-center justify-center font-label-lg text-label-lg shrink-0">'+k+'</span><div class="min-w-0"><p class="font-label-lg text-label-lg truncate">'+(r?App.esc(r.full_name):'Not taken yet')+'</p><p class="font-body-sm text-body-sm text-on-surface-variant">'+when+'</p></div></div>'+state+'</div>'+
+            (r?'<div class="mt-2 rounded-lg bg-surface-container-lowest p-2.5 flex items-center justify-between gap-2"><div class="min-w-0"><p class="font-label-sm text-label-sm text-on-surface-variant">'+App.esc(r.bank_name)+'</p><p class="font-headline-sm text-headline-sm font-extrabold tracking-widest">'+App.esc(r.account_number)+'</p><p class="font-body-sm text-body-sm font-semibold truncate">'+App.esc(r.account_name)+'</p></div><button data-cp="'+App.esc(r.account_number)+'" class="press text-primary shrink-0" type="button" aria-label="Copy account number"><span class="material-symbols-outlined text-[22px]">content_copy</span></button></div>':'')+
+            '<div class="flex items-center justify-between mt-2"><p class="font-label-md text-label-md">Amount to pay: <strong>'+App.money(amt)+'</strong></p>'+(started?'<span class="font-label-sm text-label-sm font-semibold '+(ok.length===g.max_members?'text-secondary':'text-on-surface-variant')+'">'+ok.length+'/'+g.max_members+' paid in</span>':'')+'</div>'+
+            (isNow&&!paid&&waiting.length?'<p class="font-body-sm text-body-sm text-error mt-1">Still waiting on: '+waiting.map(m=>App.esc(m.full_name)).join(', ')+'</p>':'')+
+            (isNow&&!paid&&r?'<button data-po="'+g.id+':'+k+':'+(ok.length<g.max_members?1:0)+'" class="press mt-2 w-full h-11 rounded-full '+(ok.length<g.max_members?'bg-surface-container-high text-on-surface':'bg-primary-container text-on-primary')+' font-label-md text-label-md" type="button">'+(ok.length<g.max_members?'Mark payout sent anyway':'Mark payout sent')+'</button>':'')+'</div>';
+        }
       }
-      const nx=cur<g.max_members?'Next period starts '+App.fmtDate(App.due(g,cur+1)):'Final period';
-      return '<div class="rise '+card+'"><h3 class="font-headline-sm text-headline-sm">'+App.esc(g.title)+'</h3><p class="font-body-sm text-body-sm text-on-surface-variant mb-3">Now in period '+cur+' of '+g.max_members+' · '+nx+'</p><div class="flex flex-col gap-2">'+(rows||'<p class="font-body-sm text-body-sm text-on-surface-variant">The first period has not started yet.</p>')+'</div></div>';
+      return '<div class="rise '+card+'"><div class="flex items-start justify-between gap-2"><div class="min-w-0"><h3 class="font-headline-sm text-headline-sm truncate">'+App.esc(g.title)+'</h3><p class="font-body-sm text-body-sm text-on-surface-variant">Each member receives '+App.money(amt)+' · '+mem.length+'/'+g.max_members+' joined'+(g.status==='active'?' · period '+cur+' of '+g.max_members:'')+'</p></div><span class="px-2.5 py-1 rounded-full font-label-sm text-label-sm font-semibold '+badge[1]+'">'+badge[0]+'</span></div>'+
+        '<button data-tg="'+g.id+'" class="press mt-3 px-3.5 py-2 rounded-full bg-surface-container-low text-primary font-label-md text-label-md flex items-center gap-1" type="button"><span class="material-symbols-outlined text-[18px]">'+(expanded?'expand_less':'expand_more')+'</span>'+(expanded?'Hide payout list':'Show payout list ('+mem.length+' members)')+'</button>'+
+        (expanded?'<p class="font-body-sm text-body-sm text-on-surface-variant mt-3 mb-2">Members in the order of the number they picked:</p><div class="flex flex-col gap-2">'+rows+'</div>':'')+'</div>';
     }).join('');
+    body.querySelectorAll('[data-tg]').forEach(b=>b.onclick=()=>{const id=b.dataset.tg,g=D.groups.find(x=>x.id===id),cur=openPay[id]===undefined?g.status==='active':openPay[id];openPay[id]=!cur;drawPayouts()});
     body.querySelectorAll('[data-cp]').forEach(b=>b.onclick=()=>App.copy(b.dataset.cp));
     body.querySelectorAll('[data-po]').forEach(b=>b.onclick=async()=>{
       const [g,k,force]=b.dataset.po.split(':');
