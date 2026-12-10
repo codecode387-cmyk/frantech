@@ -35,6 +35,8 @@ const App={
   money:n=>'₦'+Number(n||0).toLocaleString('en-NG'),
   initials(n){return (n||'?').trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('').toUpperCase()},
   per:g=>g.frequency==='weekly'?'week':'month',
+  // what a member receives on their turn (admin sets it; falls back to contribution x members)
+  pot:g=>{const p=Number(g.payout_amount);return p>0?p:Number(g.contribution_amount)*Number(g.max_members)},
   // ---- profile photo ----
   avatarUrl(path){return path?sb.storage.from('avatars').getPublicUrl(path).data.publicUrl:''},
   avatarHTML(p){return p&&p.avatar_path?'<img alt="" class="w-full h-full object-cover" src="'+this.esc(this.avatarUrl(p.avatar_path))+'"/>':this.esc(this.initials(p&&p.full_name))},
@@ -171,10 +173,10 @@ const App={
   },
   installHelp(){
     const ios=window.PWA&&PWA.ios;
-    const steps=ios?['Open this page in <strong>Safari</strong>.','Tap the <strong>Share</strong> button (square with an arrow).','Scroll down and tap <strong>Add to Home Screen</strong>, then <strong>Add</strong>.']
-      :['Open this page in <strong>Chrome</strong>.','Tap the <strong>⋮ menu</strong> at the top right.','Tap <strong>Install app</strong> (or <strong>Add to Home screen</strong>).'];
+    const steps=ios?['Open this page in <strong>Safari</strong> (not inside WhatsApp, Instagram or Facebook).','Tap the <strong>Share</strong> button (square with an arrow).','Scroll down and tap <strong>Add to Home Screen</strong>, then <strong>Add</strong>.']
+      :['Open this page in <strong>Chrome</strong> (not inside WhatsApp, Instagram or Facebook).','Tap the <strong>⋮ menu</strong> at the top right.','Tap <strong>Install app</strong> (or <strong>Add to Home screen</strong>).'];
     const w=document.createElement('div');w.className='fixed inset-0 z-[90] flex items-end justify-center bg-inverse-surface/40 backdrop-blur-sm fade';
-    w.innerHTML='<div class="sheet w-full max-w-md bg-surface-container-lowest rounded-t-[28px] p-margin pb-8 shadow-2xl"><div class="w-12 h-1.5 bg-surface-container-highest rounded-full mx-auto mb-4"></div><div class="flex items-center gap-3 mb-3"><img src="icon-192.png" alt="" class="w-12 h-12 rounded-xl"/><div><h3 class="font-headline-sm text-headline-sm">Install Frantech Ajo</h3><p class="font-body-sm text-body-sm text-on-surface-variant">Add it to your home screen</p></div></div><ol class="flex flex-col gap-2 mb-4">'+steps.map((t,i)=>'<li class="flex gap-3 items-start"><span class="w-6 h-6 shrink-0 rounded-full bg-primary-fixed text-primary flex items-center justify-center font-label-md text-label-md">'+(i+1)+'</span><span class="font-body-md text-body-md">'+t+'</span></li>').join('')+'</ol><button id="ihx" class="press w-full h-12 rounded-full bg-primary-container text-on-primary font-label-lg text-label-lg" type="button">Got it</button></div>';
+    w.innerHTML='<div class="sheet w-full max-w-md bg-surface-container-lowest rounded-t-[28px] p-margin pb-8 shadow-2xl"><div class="w-12 h-1.5 bg-surface-container-highest rounded-full mx-auto mb-4"></div><div class="flex items-center gap-3 mb-3"><img src="icon-192.png" alt="" class="w-12 h-12 rounded-xl"/><div><h3 class="font-headline-sm text-headline-sm">Install Frantech Ajo</h3><p class="font-body-sm text-body-sm text-on-surface-variant">Add it to your home screen</p></div></div><ol class="flex flex-col gap-2 mb-4">'+steps.map((t,i)=>'<li class="flex gap-3 items-start"><span class="w-6 h-6 shrink-0 rounded-full bg-primary-fixed text-primary flex items-center justify-center font-label-md text-label-md">'+(i+1)+'</span><span class="font-body-md text-body-md">'+t+'</span></li>').join('')+'</ol><button id="ihx" class="press w-full h-12 rounded-full bg-primary-container text-on-primary font-label-lg text-label-lg" type="button">Got it</button><a href="pwa-check.html" class="block text-center mt-3 font-label-md text-label-md text-primary">Still cannot install? Run the install check</a></div>';
     document.body.appendChild(w);const off=()=>w.remove();w.onclick=e=>{if(e.target===w)off()};w.querySelector('#ihx').onclick=off;
   },
 
@@ -201,8 +203,7 @@ const App={
     const plus=adm?['admin.html','admin_panel_settings','Admin',false]:verified?['groups.html','add','Groups',false]:['kyc.html','verified_user','Verify identity',true];
     const n=document.getElementById('nav');
     n.className='fixed bottom-0 w-full z-40 pb-safe pointer-events-none';
-    n.innerHTML='<div class="max-w-md mx-auto px-margin pb-space-sm pointer-events-auto"><div class="h-16 rounded-full bg-surface-container-lowest/95 backdrop-blur-xl shadow-[0_10px_25px_-4px_rgba(0,82,255,0.18)] flex items-center justify-around px-space-sm">'+it('home','dashboard.html','home','Home')+it('groups','groups.html','group','Groups')+'<div class="relative flex items-center justify-center"><a href="'+plus[0]+'" aria-label="'+plus[2]+'" class="-top-5 absolute w-14 h-14 rounded-full bg-primary-container text-on-primary flex items-center justify-center shadow-[0_10px_25px_-4px_rgba(0,82,255,0.4)] hover:bg-primary press '+(plus[3]?'pulse-ring':'')+'"><span class="material-symbols-outlined text-[30px]">'+plus[1]+'</span></a></div>'+it('wallet','#','account_balance_wallet','Wallet')+it('profile','profile.html','person','Profile')+'</div></div>';
-    n.querySelector('[data-k="wallet"]').onclick=e=>{e.preventDefault();this.toast('Wallet opens once payments are connected.')};
+    n.innerHTML='<div class="max-w-md mx-auto px-margin pb-space-sm pointer-events-auto"><div class="h-16 rounded-full bg-surface-container-lowest/95 backdrop-blur-xl shadow-[0_10px_25px_-4px_rgba(0,82,255,0.18)] flex items-center justify-around px-space-sm">'+it('home','dashboard.html','home','Home')+it('groups','groups.html','group','Groups')+'<div class="relative flex items-center justify-center"><a href="'+plus[0]+'" aria-label="'+plus[2]+'" class="-top-5 absolute w-14 h-14 rounded-full bg-primary-container text-on-primary flex items-center justify-center shadow-[0_10px_25px_-4px_rgba(0,82,255,0.4)] hover:bg-primary press '+(plus[3]?'pulse-ring':'')+'"><span class="material-symbols-outlined text-[30px]">'+plus[1]+'</span></a></div>'+it('wallet','wallet.html','account_balance_wallet','Wallet')+it('profile','profile.html','person','Profile')+'</div></div>';
     // Floating support button
     if(!document.getElementById('supBtn')){
       const b=document.createElement('button');b.id='supBtn';b.type='button';b.setAttribute('aria-label','Chat with support');
