@@ -18,7 +18,7 @@ pre{background:#fff;border-radius:12px;padding:12px;font-size:12px;white-space:p
 const out=document.getElementById('out'),lines=[];
 const add=(state,title,detail)=>{lines.push((state==='ok'?'OK   ':state==='bad'?'FAIL ':'NOTE ')+title+(detail?' - '+detail:''));
   const d=document.createElement('div');d.className='row '+state;d.innerHTML='<span class="ic">'+(state==='ok'?'✓':state==='bad'?'✗':'!')+'</span><div>'+title+(detail?'<small>'+detail.replace(/</g,'&lt;')+'</small>':'')+'</div>';out.appendChild(d)};
-let promptSeen=false;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();promptSeen=true});
+let promptSeen=false,deferred=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;promptSeen=true});
 const ua=navigator.userAgent;
 async function head(url){try{const r=await fetch(url,{cache:'no-store',redirect:'follow'});return {ok:r.ok,status:r.status,type:r.headers.get('content-type')||'',redirected:r.redirected,r}}catch(e){return {ok:false,status:0,type:'',err:String(e)}}}
 function img(src){return new Promise(res=>{const i=new Image();i.onload=()=>res({w:i.naturalWidth,h:i.naturalHeight});i.onerror=()=>res(null);i.src=src+'?t='+Date.now()})}
@@ -64,8 +64,18 @@ async function run(){
       add('ok','Service worker is active','scope: '+reg.scope)}catch(e){add('bad','Service worker could not start',String(e.message||e))}
   }else add('bad','This browser has no service worker support');
   // prompt
-  await new Promise(r=>setTimeout(r,2500));
-  if(!ios&&!standalone)promptSeen?add('ok','The browser is ready to install (install prompt fired)','Go back to the app and tap Install app.'):add('warn','The browser has not offered the install prompt yet','If everything above is OK, reload this page once and wait a few seconds. If you installed before, uninstall the old one first.');
+  const cv=(ua.match(/Chrome\/(\d+)/)||[])[1];
+  if(cv)(+cv<100?add('warn','Your Chrome is old (version '+cv+')','Update Chrome from the Play Store, then try again.'):add('ok','Chrome version '+cv));
+  if(!ios&&!standalone){
+    for(let i=0;i<24&&!promptSeen;i++)await new Promise(r=>setTimeout(r,500));
+    if(promptSeen){
+      add('ok','The browser is ready to install (install prompt fired)','Tap the blue button below to try installing right now.');
+      const b=document.createElement('button');b.textContent='Install now';
+      b.onclick=async()=>{if(!deferred)return;deferred.prompt();const r=await deferred.userChoice;deferred=null;add(r.outcome==='accepted'?'ok':'warn','Install choice: '+r.outcome,r.outcome==='accepted'?'Look for the Frantech icon on your home screen or app list.':'You closed the prompt.')};
+      out.appendChild(b);
+    }else add('warn','The browser has not offered the install prompt after 12 seconds',
+      'Do these in order: (1) tap the Chrome menu (three dots) and see if it says "Install app". If it does, tap it. (2) Open your phone Settings > Apps and look for "Frantech". If it is there, an older install is blocking the prompt: uninstall it, then reload this page. (3) Reload this page once and wait 15 seconds. (4) Make sure you are in Chrome, not Brave, Opera or a Facebook/WhatsApp browser.');
+  }
   add('ok','Browser: '+ua);
   document.getElementById('rep').textContent=lines.join('\n');
 }
