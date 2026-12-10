@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en"><head><title>Wallet – Frantech Ajo</title>
+<meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0, viewport-fit=cover" name="viewport"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com/3.4.17"></script><script src="theme.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script><script src="app.js"></script>
+</head>
+<body class="invisible bg-surface font-body-md text-on-surface antialiased min-h-screen">
+<header id="hdr"></header>
+<main class="pt-16 pb-28 px-margin"><div id="view" class="flex flex-col gap-space-md pt-3"></div></main>
+<nav id="nav"></nav>
+<div id="modal" class="fixed inset-0 z-[70] hidden items-end justify-center bg-inverse-surface/40 backdrop-blur-sm fade"><div id="sheet" class="sheet w-full max-w-md bg-surface-container-lowest rounded-t-[28px] p-margin pb-8 shadow-2xl max-h-[92vh] overflow-y-auto"></div></div>
+<input id="fCam" type="file" accept="image/*" capture="environment" class="hidden"/>
+<input id="fPick" type="file" accept="image/*,application/pdf" class="hidden"/>
+<script>
+(async()=>{
+  const {user}=await App.init({title:'Wallet',active:'wallet'});
+  const $=id=>document.getElementById(id), view=$('view');
+  let groups=[],accts={},contribs=[],hid=false,first=true;
+
+  async function load(){
+    if(first)view.innerHTML='<div class="shimmer h-40 rounded-2xl"></div><div class="shimmer h-28 rounded-xl"></div><div class="shimmer h-28 rounded-xl"></div>';
+    const [o,c]=await Promise.all([sb.rpc('groups_overview'),sb.from('contributions').select('*').eq('user_id',user.id).order('submitted_at',{ascending:false})]);
+    if(o.error){view.innerHTML='<div class="rounded-xl bg-error-container text-on-error-container p-4 font-body-sm text-body-sm">Could not load your wallet. '+App.esc(o.error.message)+'</div>';return}
+    groups=(o.data||[]).filter(g=>g.joined);contribs=c.data||[];
+    const ids=groups.map(g=>g.id);
+    if(ids.length){const {data}=await sb.from('group_accounts').select('*').in('group_id',ids);accts={};(data||[]).forEach(a=>accts[a.group_id]=a)}
+    first=false;draw();
+  }
+  const gOf=id=>groups.find(g=>g.id===id)||{title:'Group'};
+  const chip=st=>({confirmed:['Confirmed','bg-secondary-fixed text-on-secondary-fixed','check_circle'],submitted:['Checking payment','bg-primary-fixed text-primary','hourglass_top'],rejected:['Rejected','bg-error-container text-on-error-container','error']}[st]||['—','bg-surface-container-high text-on-surface-variant','event']);
+  const chipHTML=st=>{const c=chip(st);return '<span class="px-2.5 py-1 rounded-full font-label-sm text-label-sm font-semibold flex items-center gap-1 shrink-0 '+c[1]+'"><span class="material-symbols-outlined text-[14px]">'+c[2]+'</span>'+c[0]+'</span>'};
+
+  function draw(){
+    const total=contribs.filter(x=>x.status==='confirmed').reduce((s,x)=>s+Number(x.amount),0);
+    const checking=contribs.filter(x=>x.status==='submitted');
+    const checkingAmt=checking.reduce((s,x)=>s+Number(x.amount),0);
+    const confirmedN=contribs.filter(x=>x.status==='confirmed').length;
+
+    // payments due now: every period that has started and has no confirmed / submitted receipt
+    const due=[];
+    groups.filter(g=>g.status==='active').forEach(g=>{
+      const cur=App.cur(g);
+      for(let k=cur;k>=1;k--){
+        const x=contribs.find(y=>y.group_id===g.id&&y.period===k);
+        if(!x||x.status==='rejected')due.push({g,k,x,date:App.due(g,k)});
+      }
+    });
+    due.sort((a,b)=>a.date-b.date);
+    const upcoming=groups.filter(g=>g.status==='active'&&App.cur(g)<g.max_members).map(g=>({g,date:App.due(g,App.cur(g)+1)})).sort((a,b)=>a.date-b.date)[0];
+
+    let h='<section class="rise relative w-full rounded-2xl bg-gradient-to-br from-primary-container via-primary to-[#002f9c] text-on-primary p-space-md shadow-[0_12px_30px_-6px_rgba(0,82,255,0.35)] overflow-hidden" style="--i:0"><div class="absolute -right-12 -top-12 w-48 h-48 rounded-full bg-white/10 blur-2xl pointer-events-none"></div><div class="relative z-10 flex flex-col gap-space-sm">'+
+      '<div class="flex items-center justify-between"><div class="flex items-center gap-space-xs"><span class="font-label-md text-label-md text-on-primary-container tracking-wide">Total contributed</span><button id="eye" aria-label="Hide amount" class="p-1 rounded-full text-on-primary-container hover:bg-white/10 press flex items-center" type="button"><span id="eyeI" class="material-symbols-outlined text-[18px]">visibility</span></button></div><div class="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center"><span class="material-symbols-outlined text-[18px]" style="font-variation-settings:\'FILL\' 1">account_balance_wallet</span></div></div>'+
+      '<span id="amt" class="font-currency-display text-currency-display tracking-tight select-none">₦0</span>'+
+      '<div class="grid grid-cols-2 gap-2 pt-1"><div class="rounded-xl bg-white/15 p-2.5"><p class="font-label-sm text-label-sm text-on-primary-container">Payments confirmed</p><p class="font-headline-sm text-headline-sm">'+confirmedN+'</p></div><div class="rounded-xl bg-white/15 p-2.5"><p class="font-label-sm text-label-sm text-on-primary-container">Being checked</p><p class="font-headline-sm text-headline-sm">'+(hid?'₦ • • •':App.money(checkingAmt))+'</p></div></div></div></section>';
+
+    // time to pay
+    h+='<section class="flex flex-col gap-space-sm"><h2 class="rise font-headline-sm text-headline-sm" style="--i:1">Time to pay</h2>';
+    if(due.length)h+=due.map((d,i)=>{const dd=App.daysTo(d.date),late=dd<0,rej=d.x&&d.x.status==='rejected';
+      return '<div class="rise rounded-xl bg-error-container text-on-error-container p-space-md" style="--i:'+(2+Math.min(i,5))+'"><div class="flex items-start justify-between gap-2"><div class="min-w-0"><p class="font-headline-sm text-headline-sm truncate">'+App.esc(d.g.title)+'</p><p class="font-body-sm text-body-sm">Period '+d.k+' · '+(late?(dd===-1?'Overdue by 1 day':'Overdue by '+Math.abs(dd)+' days'):(dd===0?'Due today':'Due '+App.fmtDate(d.date)))+'</p></div><p class="font-headline-sm text-headline-sm font-bold shrink-0">'+App.money(d.g.contribution_amount)+'</p></div>'+
+        (rej&&d.x.note?'<p class="font-body-sm text-body-sm mt-1.5">Last receipt was rejected: '+App.esc(d.x.note)+'</p>':'')+
+        '<button data-pay="'+d.g.id+':'+d.k+'" class="press mt-3 w-full h-12 rounded-full bg-primary-container text-on-primary font-label-lg text-label-lg flex items-center justify-center gap-2" type="button"><span class="material-symbols-outlined text-[20px]">payments</span>'+(rej?'Upload a new receipt':'Pay now')+'</button></div>'}).join('');
+    else h+='<div class="rise rounded-xl bg-surface-container-lowest p-space-md shadow-[0_4px_20px_-2px_rgba(15,23,42,0.05)] flex items-center gap-3" style="--i:2"><div class="w-11 h-11 rounded-full bg-secondary-fixed text-on-secondary-fixed flex items-center justify-center shrink-0"><span class="material-symbols-outlined text-[24px]">check_circle</span></div><div><p class="font-label-lg text-label-lg">You are all paid up</p><p class="font-body-sm text-body-sm text-on-surface-variant">'+(upcoming?'Next payment: '+App.esc(upcoming.g.title)+' on '+App.fmtDate(upcoming.date)+'.':(groups.length?'Nothing is due right now.':'Join a group to start saving.'))+'</p></div></div>';
+    h+='</section>';
+
+    // being checked
+    if(checking.length){h+='<section class="flex flex-col gap-space-sm"><h2 class="rise font-headline-sm text-headline-sm" style="--i:3">Checking payment</h2>'+checking.map((x,i)=>'<div class="rise rounded-xl bg-primary-fixed/60 p-space-md flex items-center gap-3" style="--i:'+(4+Math.min(i,4))+'"><div class="w-11 h-11 rounded-full bg-primary-fixed text-primary flex items-center justify-center shrink-0"><span class="material-symbols-outlined text-[24px]">hourglass_top</span></div><div class="min-w-0 flex-1"><p class="font-label-lg text-label-lg truncate">'+App.esc(gOf(x.group_id).title)+' · Period '+x.period+'</p><p class="font-body-sm text-body-sm text-on-surface-variant">Checking payment in progress. An admin is confirming your '+App.money(x.amount)+'.</p></div></div>').join('')+'</section>'}
+
+    // history
+    h+='<section class="flex flex-col gap-space-sm"><h2 class="rise font-headline-sm text-headline-sm" style="--i:5">Payment history</h2>';
+    h+=contribs.length?'<div class="rise rounded-xl bg-surface-container-lowest shadow-[0_4px_20px_-2px_rgba(15,23,42,0.05)] divide-y divide-outline-variant/40" style="--i:6">'+contribs.map(x=>'<div class="px-4 py-3 flex items-center justify-between gap-3"><div class="min-w-0"><p class="font-label-lg text-label-lg truncate">'+App.esc(gOf(x.group_id).title)+'</p><p class="font-body-sm text-body-sm text-on-surface-variant">Period '+x.period+' · '+App.ago(x.submitted_at)+'</p>'+(x.status==='rejected'&&x.note?'<p class="font-body-sm text-body-sm text-error">'+App.esc(x.note)+'</p>':'')+'</div><div class="flex flex-col items-end gap-1"><span class="font-label-lg text-label-lg">'+App.money(x.amount)+'</span>'+chipHTML(x.status)+'</div></div>').join('')+'</div>'
+      :'<div class="rise rounded-xl bg-surface-container-lowest p-space-md text-center font-body-sm text-body-sm text-on-surface-variant" style="--i:6">No payments yet. Your confirmed payments will add up here.</div>';
+    h+='</section>';
+    view.innerHTML=h;
+    App.count($('amt'),total,App.money);
+    if(hid)$('amt').textContent='₦ • • • • • •';
+    $('eye').onclick=()=>{hid=!hid;draw()};
+    view.querySelectorAll('[data-pay]').forEach(b=>b.onclick=()=>{const [gid,k]=b.dataset.pay.split(':');openPay(gid,+k)});
+  }
+
+  // ---------- pay sheet ----------
+  let photo=null,payCtx=null;
+  function openPay(gid,k){
+    const g=groups.find(x=>x.id===gid),a=accts[gid];photo=null;payCtx={gid,k};
+    const s=$('sheet');
+    s.innerHTML='<div class="w-12 h-1.5 bg-surface-container-highest rounded-full mx-auto mb-4"></div><div class="flex items-start justify-between mb-3"><div><span class="px-2.5 py-0.5 rounded-full bg-primary-fixed text-primary font-label-sm text-label-sm font-semibold">Period '+k+'</span><h3 class="font-headline-md text-headline-md mt-1">'+App.esc(g.title)+'</h3></div><button id="x" class="w-9 h-9 rounded-full bg-surface-container-low flex items-center justify-center" type="button"><span class="material-symbols-outlined text-[20px]">close</span></button></div>'+
+      '<div class="rounded-xl bg-primary-fixed/60 p-3.5 text-center mb-3"><p class="font-label-md text-label-md text-on-surface-variant">Send exactly</p><p class="font-currency-display text-currency-display text-primary">'+App.money(g.contribution_amount)+'</p></div>'+
+      (a?'<div class="rounded-xl border-2 border-primary-container p-4 mb-4"><p class="font-label-md text-label-md text-on-surface-variant mb-2">Pay into this account</p>'+
+        '<p class="font-label-sm text-label-sm text-on-surface-variant">Bank</p><p class="font-headline-md text-headline-md font-extrabold">'+App.esc(a.bank_name)+'</p>'+
+        '<p class="font-label-sm text-label-sm text-on-surface-variant mt-2">Account number</p><div class="flex items-center justify-between gap-2"><p class="font-currency-display text-currency-display font-extrabold tracking-widest">'+App.esc(a.account_number)+'</p><button id="cp" class="press flex items-center gap-1.5 px-3 py-2 rounded-full bg-primary-container text-on-primary font-label-md text-label-md" type="button"><span class="material-symbols-outlined text-[16px]">content_copy</span>Copy</button></div>'+
+        '<p class="font-label-sm text-label-sm text-on-surface-variant mt-2">Account name</p><p class="font-headline-sm text-headline-sm font-bold">'+App.esc(a.account_name)+'</p></div>'
+        :'<div class="rounded-xl bg-error-container text-on-error-container p-3 mb-4 font-body-sm text-body-sm">The payment account is not available yet. Please contact support.</div>')+
+      '<p class="font-label-lg text-label-lg mb-1">After paying, upload your receipt</p><p class="font-body-sm text-body-sm text-on-surface-variant mb-2">A screenshot or photo of the transfer receipt.</p>'+
+      '<div id="pv" class="w-full h-32 rounded-xl bg-surface-container-low border-2 border-dashed border-outline-variant flex flex-col items-center justify-center gap-1 text-outline overflow-hidden"><span class="material-symbols-outlined text-[30px]">receipt_long</span><span class="font-label-md text-label-md">No receipt yet</span></div>'+
+      '<div class="grid grid-cols-2 gap-2 mt-2"><button id="bCam" class="press h-10 rounded-full bg-surface-container-low text-primary font-label-md text-label-md flex items-center justify-center gap-1" type="button"><span class="material-symbols-outlined text-[18px]">photo_camera</span>Take photo</button><button id="bPick" class="press h-10 rounded-full bg-surface-container-low text-primary font-label-md text-label-md flex items-center justify-center gap-1" type="button"><span class="material-symbols-outlined text-[18px]">upload</span>Upload</button></div>'+
+      '<p id="err" class="font-body-sm text-body-sm text-error min-h-[16px] mt-2"></p>'+
+      '<button id="go" class="press w-full h-[52px] rounded-full bg-primary-container text-on-primary font-label-lg text-label-lg flex items-center justify-center gap-2 transition-opacity" type="button" disabled style="opacity:.55">I have paid · Submit receipt</button>';
+    $('x').onclick=closeSheet;
+    if($('cp'))$('cp').onclick=()=>App.copy(a.account_number);
+    $('bCam').onclick=()=>{$('fCam').value='';$('fCam').click()};$('bPick').onclick=()=>{$('fPick').value='';$('fPick').click()};
+    $('go').onclick=submit;
+    $('modal').classList.remove('hidden');$('modal').classList.add('flex');
+  }
+  function closeSheet(){$('modal').classList.add('hidden');$('modal').classList.remove('flex')}
+  $('modal').onclick=e=>{if(e.target.id==='modal')closeSheet()};
+
+  function shrink(f){return new Promise(res=>{
+    if(!f.type.startsWith('image/'))return res(f);
+    const img=new Image(),u=URL.createObjectURL(f);
+    img.onload=()=>{const s=Math.min(1,1600/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>res(b?new File([b],'receipt.jpg',{type:'image/jpeg'}):f),'image/jpeg',.82)};
+    img.onerror=()=>res(f);img.src=u})}
+  async function got(e){
+    const f0=e.target.files[0];if(!f0)return;
+    if(f0.size>15*1024*1024)return App.toast('File is too large. Use a smaller image.',false);
+    photo=await shrink(f0);
+    const pv=$('pv');pv.className='w-full h-32 rounded-xl bg-surface-container-low border-2 border-secondary overflow-hidden flex items-center justify-center';
+    pv.innerHTML=photo.type.startsWith('image/')?'<img src="'+URL.createObjectURL(photo)+'" alt="" class="w-full h-full object-cover"/>':'<div class="flex items-center gap-2 text-primary"><span class="material-symbols-outlined">picture_as_pdf</span><span class="font-label-md text-label-md">'+App.esc(f0.name)+'</span></div>';
+    $('go').disabled=false;$('go').style.opacity='1';$('err').textContent='';
+  }
+  $('fCam').onchange=got;$('fPick').onchange=got;
+
+  async function submit(){
+    if(!photo||!payCtx)return;
+    const {gid,k}=payCtx,go=$('go'),err=$('err');
+    go.disabled=true;go.innerHTML='<span class="material-symbols-outlined animate-spin text-[20px]">progress_activity</span>Sending…';
+    const ext=photo.type==='application/pdf'?'pdf':(photo.type==='image/png'?'png':'jpg');
+    const path=user.id+'/'+gid+'/p'+k+'-'+Date.now()+'.'+ext;
+    const up=await sb.storage.from('receipts').upload(path,photo,{contentType:photo.type,upsert:false});
+    if(up.error){err.textContent='Upload failed. Check your connection and try again.';go.disabled=false;go.innerHTML='I have paid · Submit receipt';return}
+    const {error}=await sb.rpc('submit_receipt',{p_group:gid,p_period:k,p_path:path});
+    if(error){err.textContent=error.message;go.disabled=false;go.innerHTML='I have paid · Submit receipt';return}
+    closeSheet();App.toast('Receipt sent. Checking payment…');load();
+  }
+
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&$('modal').classList.contains('hidden'))load()});
+  load();
+})();
+</script></body></html>
