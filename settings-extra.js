@@ -2,12 +2,13 @@
 (function(){
   const $=id=>document.getElementById(id);
   const cls='w-full h-12 px-4 rounded-xl bg-surface-container-low text-on-surface font-body-md text-body-md outline-none focus:ring-2 focus:ring-primary-container';
+  const one=d=>Array.isArray(d)?(d[0]||{}):(d||{});
   const wait=setInterval(()=>{
     if(window.sb&&window.App&&$('addrBtn')&&$('st')&&$('st').options.length>1&&$('addrErr')){clearInterval(wait);init()}
   },150);
 
   async function init(){
-    // swap the old "verify GPS" button for a plain Save button (removes its click handler)
+    // swap the old button for a plain Save button (cloning removes any old click handler)
     const old=$('addrBtn'),btn=old.cloneNode(false);
     btn.id='addrBtn';btn.type='button';btn.className=old.className;
     btn.innerHTML='<span class="material-symbols-outlined text-[20px]">save</span><span id="addrBtnT">Save my details</span>';
@@ -33,7 +34,7 @@
     // load what was saved
     const {data,error}=await sb.rpc('get_my_details');
     if(error){$('addrErr').textContent='Could not load saved details. Run staff-and-details-setup.sql in Supabase. ('+error.message+')'}
-    const d=(data&&data[0])||{};
+    const d=one(data);
     if(d.address_line){$('ad').value=d.address_line;$('ct').value=d.address_city||'';$('st').value=d.address_state||''}
     $('en').value=d.emergency_name||'';$('er').value=d.emergency_relation||'';$('ep').value=d.emergency_phone||'';
     chip(!!d.address_line);locTxt(d);
@@ -59,7 +60,7 @@
       btn.disabled=false;btn.querySelector('span:last-child').textContent='Save my details';
       if(r.error)return bad('Could not save: '+r.error.message);
       chip(true);App.toast('Details saved. They will stay until you change them.');
-      const g=await sb.rpc('get_my_details');locTxt(g.data&&g.data[0]);$('lc').checked=false;
+      const g=await sb.rpc('get_my_details');locTxt(one(g.data));$('lc').checked=false;
     };
 
     $('delAcc').onclick=async()=>{
