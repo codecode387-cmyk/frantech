@@ -5,140 +5,51 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="config.js"></script>
 <style>
+:root{--g:#0B8F45;--g2:#066B33;--k:#0A0F0C;--mut:#5b6660}
 *{box-sizing:border-box}
-html{background:#00319E}
-body{margin:0;font-family:'Plus Jakarta Sans',sans-serif;color:#131b2e;background:#fff}
-main{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;background:linear-gradient(#0052FF,#0047E0 60%,#00319E)}
-.hero{position:relative;height:clamp(250px,40vh,340px);overflow:hidden;flex:none}
-.hero .art{position:absolute;left:50%;bottom:0;height:100%;width:auto;max-width:none;transform:translateX(-50%);animation:rise .9s cubic-bezier(.2,.8,.2,1) both}
-@keyframes rise{from{opacity:0;transform:translateX(-50%) translateY(28px) scale(.96)}}
-.hero .photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:1}
+html{background:var(--k)}
+body{margin:0;font-family:'Plus Jakarta Sans',sans-serif;color:var(--k);background:#fff}
+main{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;background:linear-gradient(var(--g),var(--g2) 55%,var(--k))}
+.hero{position:relative;height:clamp(260px,42vh,360px);overflow:hidden;flex:none}
+.hero .photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 30%}
+.hero::after{content:"";position:absolute;inset:0;background:linear-gradient(rgba(10,15,12,.35),rgba(10,15,12,0) 40%,rgba(6,107,51,.55))}
 .top{position:absolute;top:calc(12px + env(safe-area-inset-top,0));left:14px;right:14px;z-index:3;display:flex;justify-content:space-between;align-items:center}
-.chip{background:#fff;border-radius:14px;padding:6px 10px;box-shadow:0 6px 18px rgba(0,0,0,.18)}.chip img{display:block;height:28px;width:auto}
-.back{color:#fff;background:rgba(255,255,255,.2);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);padding:8px 14px;border-radius:999px;font-size:13px;text-decoration:none;font-weight:600}
-.toast{position:absolute;z-index:3;left:14px;bottom:46px;background:#fff;border-radius:14px;padding:8px 12px;display:flex;gap:8px;align-items:center;font-size:12px;font-weight:700;color:#0b2a6b;box-shadow:0 10px 24px rgba(0,0,0,.22);animation:float 3.6s ease-in-out infinite}
-.toast i{width:22px;height:22px;border-radius:50%;background:#2fcf78;color:#fff;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:13px}
-.toast small{display:block;font-weight:500;color:#5a6178;font-size:11px}
+.chip{background:#fff;border-radius:14px;padding:6px 10px;box-shadow:0 6px 18px rgba(0,0,0,.25)}.chip img{display:block;height:28px;width:auto}
+.back{color:#fff;background:rgba(10,15,12,.45);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);padding:8px 14px;border-radius:999px;font-size:13px;text-decoration:none;font-weight:600}
+.toast{position:absolute;z-index:3;left:14px;bottom:44px;background:#fff;border-radius:14px;padding:8px 12px;display:flex;gap:8px;align-items:center;font-size:12px;font-weight:700;color:var(--k);box-shadow:0 10px 24px rgba(0,0,0,.3);animation:float 3.6s ease-in-out infinite}
+.toast i{width:22px;height:22px;border-radius:50%;background:var(--g);color:#fff;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:13px}
+.toast small{display:block;font-weight:500;color:var(--mut);font-size:11px}
 @keyframes float{50%{transform:translateY(-7px)}}
-.sheet{position:relative;z-index:4;flex:1;background:#fff;border-radius:28px 28px 0 0;margin-top:-26px;padding:26px 20px calc(24px + env(safe-area-inset-bottom,0));box-shadow:0 -12px 30px rgba(0,30,120,.18);animation:up .6s cubic-bezier(.2,.8,.2,1) both}
+.sheet{position:relative;z-index:4;flex:1;background:#fff;border-radius:28px 28px 0 0;margin-top:-26px;padding:26px 20px calc(24px + env(safe-area-inset-bottom,0));box-shadow:0 -12px 30px rgba(0,0,0,.25);animation:up .6s cubic-bezier(.2,.8,.2,1) both}
 @keyframes up{from{opacity:0;transform:translateY(24px)}}
-.sheet h1{color:#0b2a6b;font-size:26px;margin:0 0 4px;letter-spacing:-.02em}
-.sub{color:#5a6178;font-size:14px;margin:0 0 18px}
+.sheet h1{color:var(--k);font-size:26px;margin:0 0 4px;letter-spacing:-.02em}
+.sub{color:var(--mut);font-size:14px;margin:0 0 18px}
 form{display:flex;flex-direction:column;gap:12px}
-input[type=text],input[type=email],input[type=tel],input[type=password]{width:100%;height:52px;border-radius:14px;border:1.5px solid #c3c5d9;padding:0 14px;font:500 16px 'Plus Jakarta Sans',sans-serif;color:#131b2e;background:#fff;outline:none;transition:border-color .2s,box-shadow .2s}
-input:focus{border-color:#0052FF;box-shadow:0 0 0 3px rgba(0,82,255,.18)}
-.pw{position:relative}.pw button{position:absolute;right:6px;top:7px;height:38px;padding:0 10px;border:0;background:none;color:#0052FF;font:600 13px 'Plus Jakarta Sans',sans-serif;cursor:pointer}
-.primary{height:54px;border:0;border-radius:999px;background:#0052FF;color:#fff;font:700 15px 'Plus Jakarta Sans',sans-serif;cursor:pointer;transition:transform .15s;box-shadow:0 10px 22px rgba(0,82,255,.28)}
+input[type=text],input[type=email],input[type=tel],input[type=password]{width:100%;height:52px;border-radius:14px;border:1.5px solid #cfd6d1;padding:0 14px;font:500 16px 'Plus Jakarta Sans',sans-serif;color:var(--k);background:#fff;outline:none;transition:border-color .2s,box-shadow .2s}
+input:focus{border-color:var(--g);box-shadow:0 0 0 3px rgba(11,143,69,.2)}
+.pw{position:relative}.pw button{position:absolute;right:6px;top:7px;height:38px;padding:0 10px;border:0;background:none;color:var(--g);font:600 13px 'Plus Jakarta Sans',sans-serif;cursor:pointer}
+.primary{height:54px;border:0;border-radius:999px;background:var(--g);color:#fff;font:700 15px 'Plus Jakarta Sans',sans-serif;cursor:pointer;transition:transform .15s;box-shadow:0 10px 22px rgba(11,143,69,.3)}
 .primary:active{transform:scale(.98)}.primary:disabled{opacity:.6}
-.ghost{height:52px;border-radius:999px;border:1.5px solid #0052FF;background:#fff;color:#0052FF;font:700 15px 'Plus Jakarta Sans',sans-serif;cursor:pointer}
-.link{background:none;border:0;color:#0052FF;font:600 13px 'Plus Jakarta Sans',sans-serif;cursor:pointer;padding:4px}
-.msg{font-size:13px;min-height:18px;margin:0}.err{color:#ba1a1a}.ok{color:#006c47}
-.foot{text-align:center;font-size:14px;color:#434656;margin:16px 0 0}.foot a{color:#0052FF;font-weight:700;text-decoration:none}
-.chk{display:flex;gap:8px;font-size:12px;color:#434656;align-items:flex-start}.chk input{margin-top:2px;accent-color:#0052FF}
+.link{background:none;border:0;color:var(--g);font:600 13px 'Plus Jakarta Sans',sans-serif;cursor:pointer;padding:4px}
+.msg{font-size:13px;min-height:18px;margin:0}.err{color:#ba1a1a}.ok{color:var(--g2)}
+.foot{text-align:center;font-size:14px;color:#3b443f;margin:16px 0 0}.foot a{color:var(--g);font-weight:700;text-decoration:none}
 .shake{animation:shake .4s}@keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
 .hide{display:none!important}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head><body><main>
 <section class="hero">
-  <img class="photo" src="hero-login.jpg" alt="" onerror="this.remove()"/>
+  <img class="photo" src="hero-login.jpg" alt="Three friends smiling together over a laptop and tablet" onerror="this.remove()"/>
   <div class="top"><div class="chip"><img src="logo.png" alt="Fran-Tech"/></div><a class="back" href="index.html">&larr; Back</a></div>
-  <svg class="art" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 320" role="img" aria-label="A happy man smiling at his phone after a cash out"><defs>
-<linearGradient id="scr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3be8a2"/><stop offset="1" stop-color="#0a8a57"/></linearGradient>
-<radialGradient id="glow"><stop offset="0" stop-color="#fff" stop-opacity=".5"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
-<g id="note"><rect x="-26" y="-14" width="52" height="28" rx="4" fill="#2fcf78" stroke="#168a4c" stroke-width="2"/><rect x="-22" y="-10" width="44" height="20" rx="2" fill="none" stroke="#a6f0c6" stroke-width="1"/><circle cx="0" cy="0" r="9" fill="#c9f7de"/><text x="0" y="4.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="bold" font-size="12" fill="#168a4c">₦</text></g>
-<g id="coin"><circle r="11" fill="#FFC21A" stroke="#D99500" stroke-width="2"/><circle r="7" fill="none" stroke="#FFE08A" stroke-width="1.5"/><text x="0" y="4" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="bold" font-size="10" fill="#B07400">₦</text></g>
-</defs>
-<circle cx="200" cy="170" r="152" fill="url(#glow)"/>
-<rect x="98" y="117" width="10" height="3.5" rx="1.5" fill="#FFA94D" transform="rotate(72 98 117)"/>
-<path d="M257 211 L258.6 214.4 L262 216 L258.6 217.6 L257 221 L255.4 217.6 L252 216 L255.4 214.4Z" fill="#FF6B9D" />
-<rect x="21" y="104" width="6" height="3.5" rx="1.5" fill="#7DD3FC" transform="rotate(37 21 104)"/>
-<rect x="35" y="121" width="10" height="3.5" rx="1.5" fill="#FFA94D" transform="rotate(113 35 121)"/>
-<rect x="31" y="94" width="10" height="3.5" rx="1.5" fill="#7DD3FC" transform="rotate(29 31 94)"/>
-<circle cx="346" cy="250" r="2.5" fill="#6DFCBA"/>
-<rect x="59" y="41" width="6" height="3.5" rx="1.5" fill="#FFD23F" transform="rotate(141 59 41)"/>
-<rect x="386" y="97" width="6" height="3.5" rx="1.5" fill="#ffffff" transform="rotate(47 386 97)"/>
-<circle cx="354" cy="19" r="2.5" fill="#ffffff"/>
-<path d="M350 198 L351.6 201.4 L355 203 L351.6 204.6 L350 208 L348.4 204.6 L345 203 L348.4 201.4Z" fill="#7DD3FC" />
-<rect x="50" y="41" width="10" height="3.5" rx="1.5" fill="#7DD3FC" transform="rotate(99 50 41)"/>
-<rect x="116" y="97" width="8" height="3.5" rx="1.5" fill="#7DD3FC" transform="rotate(93 116 97)"/>
-<path d="M61 45 L62.6 48.4 L66 50 L62.6 51.6 L61 55 L59.4 51.6 L56 50 L59.4 48.4Z" fill="#FFA94D" />
-<circle cx="267" cy="10" r="4" fill="#ffffff"/>
-<circle cx="320" cy="201" r="4" fill="#7DD3FC"/>
-<path d="M325 86 L326.6 89.4 L330 91 L326.6 92.6 L325 96 L323.4 92.6 L320 91 L323.4 89.4Z" fill="#7DD3FC" />
-<circle cx="71" cy="56" r="4" fill="#FFA94D"/>
-<path d="M192 218 L193.6 221.4 L197 223 L193.6 224.6 L192 228 L190.4 224.6 L187 223 L190.4 221.4Z" fill="#6DFCBA" />
-<rect x="47" y="246" width="8" height="3.5" rx="1.5" fill="#FF6B9D" transform="rotate(40 47 246)"/>
-<path d="M363 14 L364.6 17.4 L368 19 L364.6 20.6 L363 24 L361.4 20.6 L358 19 L361.4 17.4Z" fill="#FFA94D" />
-<circle cx="350" cy="71" r="4" fill="#ffffff"/>
-<rect x="316" y="13" width="10" height="3.5" rx="1.5" fill="#6DFCBA" transform="rotate(96 316 13)"/>
-<circle cx="355" cy="73" r="4" fill="#FF6B9D"/>
-<path d="M49 117 L50.6 120.4 L54 122 L50.6 123.6 L49 127 L47.4 123.6 L44 122 L47.4 120.4Z" fill="#ffffff" />
-<circle cx="261" cy="24" r="3" fill="#6DFCBA"/>
-<rect x="351" y="84" width="6" height="3.5" rx="1.5" fill="#FFD23F" transform="rotate(43 351 84)"/>
-<path d="M215 22 L216.6 25.4 L220 27 L216.6 28.6 L215 32 L213.4 28.6 L210 27 L213.4 25.4Z" fill="#6DFCBA" />
-<path d="M88 43 L89.6 46.4 L93 48 L89.6 49.6 L88 53 L86.4 49.6 L83 48 L86.4 46.4Z" fill="#FFA94D" />
-<circle cx="259" cy="22" r="4" fill="#6DFCBA"/>
-<circle cx="28" cy="64" r="3" fill="#6DFCBA"/>
-<rect x="321" y="207" width="10" height="3.5" rx="1.5" fill="#ffffff" transform="rotate(122 321 207)"/>
-<path d="M171 40 L172.6 43.4 L176 45 L172.6 46.6 L171 50 L169.4 46.6 L166 45 L169.4 43.4Z" fill="#7DD3FC" />
-<circle cx="155" cy="45" r="3" fill="#FFA94D"/>
-<circle cx="364" cy="42" r="3" fill="#FFA94D"/>
-<use href="#note" transform="translate(66 80) rotate(14)"/>
-<use href="#note" transform="translate(344 100) rotate(-16)"/>
-<use href="#note" transform="translate(340 220) rotate(10)"/>
-<use href="#coin" transform="translate(112 200)"/><use href="#coin" transform="translate(300 52) scale(.9)"/><use href="#coin" transform="translate(70 150) scale(.8)"/>
-<ellipse cx="200" cy="318" rx="110" ry="9" fill="#00205f" opacity=".25"/>
-<!-- fist-pump arm (his left, our right side) -->
-<path d="M246 196 L282 168" stroke="#0E9F8E" stroke-width="32" stroke-linecap="round"/>
-<path d="M282 168 L304 112" stroke="#5B3A22" stroke-width="22" stroke-linecap="round"/>
-<rect x="293" y="86" width="24" height="26" rx="9" fill="#5B3A22"/>
-<path d="M296 96 h18 M296 103 h18" stroke="#432915" stroke-width="1.6"/>
-<!-- body -->
-<path d="M140 204 Q200 176 260 204 L276 330 L124 330 Z" fill="#0E9F8E"/>
-<path d="M178 192 Q200 214 222 192" fill="none" stroke="#0A7467" stroke-width="5" stroke-linecap="round"/>
-<path d="M200 214 L200 330" stroke="#0A7467" stroke-width="3"/><circle cx="200" cy="244" r="2.6" fill="#0A7467"/><circle cx="200" cy="272" r="2.6" fill="#0A7467"/><circle cx="200" cy="300" r="2.6" fill="#0A7467"/>
-<!-- neck -->
-<rect x="185" y="148" width="30" height="42" rx="13" fill="#432915"/>
-<!-- phone arm (his right, our left): forearm brought to chest -->
-<path d="M156 204 L140 246" stroke="#0E9F8E" stroke-width="32" stroke-linecap="round"/>
-<path d="M140 246 L172 270" stroke="#5B3A22" stroke-width="22" stroke-linecap="round"/>
-<g transform="rotate(8 190 236)">
-<rect x="164" y="198" width="52" height="84" rx="10" fill="#0f172a"/>
-<rect x="168" y="204" width="44" height="72" rx="7" fill="url(#scr)"/>
-<circle cx="190" cy="232" r="13" fill="#fff"/><path d="M183 232.5 l5.5 5.5 l10 -11" stroke="#0a8a57" stroke-width="3.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
-<text x="190" y="258" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="bold" font-size="10.5" fill="#fff">₦250,000</text>
-<text x="190" y="269" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="7" fill="#d9fff0">Cash out successful</text>
-</g>
-<circle cx="176" cy="272" r="9" fill="#5B3A22"/><ellipse cx="166" cy="262" rx="4.5" ry="7" fill="#5B3A22"/>
-<!-- head -->
-<ellipse cx="164" cy="116" rx="6" ry="11" fill="#5B3A22"/><ellipse cx="236" cy="116" rx="6" ry="11" fill="#5B3A22"/>
-<ellipse cx="200" cy="112" rx="37" ry="42" fill="#5B3A22"/>
-<path d="M163 104 Q160 66 200 62 Q240 66 237 104 Q232 84 200 82 Q168 84 163 104Z" fill="#111"/>
-<path d="M164 118 Q168 156 200 160 Q232 156 236 118 Q232 140 218 142 Q200 136 182 142 Q168 140 164 118Z" fill="#141414"/>
-<path d="M182 143 Q200 160 218 143 Q200 148 182 143Z" fill="#7a1f1f"/>
-<path d="M185 144 Q200 149 215 144 Q200 154 185 144Z" fill="#fff"/>
-<!-- eyes looking down-left at the phone -->
-<ellipse cx="186" cy="110" rx="6.5" ry="7" fill="#fff"/><ellipse cx="214" cy="110" rx="6.5" ry="7" fill="#fff"/>
-<circle cx="184" cy="112.5" r="3.6" fill="#2b1a10"/><circle cx="212" cy="112.5" r="3.6" fill="#2b1a10"/>
-<path d="M177 98 q9 -6 18 0 M205 98 q9 -6 18 0" stroke="#111" stroke-width="3" fill="none" stroke-linecap="round"/>
-<path d="M200 114 q-3 8 1 11" stroke="#432915" stroke-width="2.2" fill="none" stroke-linecap="round"/>
-<circle cx="176" cy="130" r="5" fill="#ff6b8b" opacity=".22"/><circle cx="224" cy="130" r="5" fill="#ff6b8b" opacity=".22"/>
-<!-- sparkles -->
-<g stroke="#fff" stroke-width="3" stroke-linecap="round"><path d="M322 60 v14 M315 67 h14"/><path d="M96 112 v12 M90 118 h12"/><path d="M262 84 v10 M257 89 h10"/></g>
-</svg>
   <div class="toast"><i>&#10003;</i><span>Welcome back!<small>Your savings are growing</small></span></div>
 </section>
 <section class="sheet">
-  <h1 id="t">Welcome back</h1><p class="sub" id="s">Log in to continue saving with your circle.</p>
-  <div class="card">
-  <!-- Biometric unlock (shown when this device has Face ID / fingerprint set up) -->
+  <h1>Welcome back</h1><p class="sub">Log in to continue saving with your circle.</p>
   <div id="bioBox" class="hide" style="display:flex;flex-direction:column;gap:12px">
     <button class="primary" id="bioBtn" type="button">Unlock with Face ID / fingerprint</button>
     <p class="msg" id="bioMsg" role="status"></p>
     <button class="link" id="usePw" type="button">Use password instead</button>
   </div>
-
   <form id="f" novalidate>
     <input id="email" type="email" placeholder="Email address" autocomplete="email"/>
     <div class="pw"><input id="pass" type="password" placeholder="Password" autocomplete="current-password"/><button type="button" id="eye">Show</button></div>
@@ -146,19 +57,16 @@ input:focus{border-color:#0052FF;box-shadow:0 0 0 3px rgba(0,82,255,.18)}
     <button class="primary" id="go">Log in</button>
     <button class="link" id="forgot" type="button">Forgot password?</button>
   </form>
-
-  <p class="foot" id="foot">New here? <a href="signup.html">Create an account</a></p>
-  </div>
+  <p class="foot">New here? <a href="signup.html">Create an account</a></p>
 </section>
 </main>
 <script>
 const $=i=>document.getElementById(i);
 const say=(id,t,ok)=>{$(id).textContent=t;$(id).className="msg "+(ok?"ok":"err")};
 function fail(t){say("msg",t);const f=$("f");f.classList.remove("shake");void f.offsetWidth;f.classList.add("shake")}
-const enter=()=>location.href="dashboard.html";
+// staff invites are claimed here, then we go in
+const enter=async()=>{try{await sb.rpc("claim_staff_invite")}catch(e){}location.href="dashboard.html"};
 $("eye").onclick=()=>{const p=$("pass"),s=p.type==="password";p.type=s?"text":"password";$("eye").textContent=s?"Hide":"Show"};
-
-// Password login
 $("f").onsubmit=async e=>{
   e.preventDefault();
   const email=$("email").value.trim(),password=$("pass").value;
@@ -167,17 +75,14 @@ $("f").onsubmit=async e=>{
   const b=$("go");b.disabled=true;b.textContent="Logging in…";say("msg","");
   const {error}=await sb.auth.signInWithPassword({email,password});
   if(error){b.disabled=false;b.textContent="Log in";return fail(/invalid login/i.test(error.message)?"Wrong email or password.":error.message)}
-  sessionStorage.setItem("frantech_unlocked","1");say("msg","Logged in. Redirecting…",true);setTimeout(enter,500);
+  sessionStorage.setItem("frantech_unlocked","1");say("msg","Logged in. Redirecting…",true);setTimeout(enter,400);
 };
-
-// Forgot password
 $("forgot").onclick=async()=>{
   const email=$("email").value.trim();
   if(!email)return fail("Enter your email first, then tap Forgot password.");
   const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin+"/reset-password.html"});
   error?fail(error.message):say("msg","Reset link sent. Check your email.",true);
 };
-// Biometric unlock
 async function tryBio(){
   say("bioMsg","");
   try{await bio.verify();say("bioMsg","Unlocked.",true);enter()}
@@ -185,7 +90,6 @@ async function tryBio(){
 }
 $("bioBtn").onclick=tryBio;
 $("usePw").onclick=()=>{$("bioBox").classList.add("hide");$("f").classList.remove("hide")};
-
 (async()=>{
   const {data:{session}}=await sb.auth.getSession();
   if(!session)return;
