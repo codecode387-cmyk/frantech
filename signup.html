@@ -5,140 +5,48 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="config.js"></script>
 <style>
+:root{--g:#0B8F45;--g2:#066B33;--k:#0A0F0C;--mut:#5b6660}
 *{box-sizing:border-box}
-html{background:#00319E}
-body{margin:0;font-family:'Plus Jakarta Sans',sans-serif;color:#131b2e;background:#fff}
-main{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;background:linear-gradient(#0052FF,#0047E0 60%,#00319E)}
-.hero{position:relative;height:clamp(250px,40vh,340px);overflow:hidden;flex:none}
-.hero .art{position:absolute;left:50%;bottom:0;height:100%;width:auto;max-width:none;transform:translateX(-50%);animation:rise .9s cubic-bezier(.2,.8,.2,1) both}
-@keyframes rise{from{opacity:0;transform:translateX(-50%) translateY(28px) scale(.96)}}
-.hero .photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:1}
+html{background:var(--k)}
+body{margin:0;font-family:'Plus Jakarta Sans',sans-serif;color:var(--k);background:#fff}
+main{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;background:linear-gradient(var(--g),var(--g2) 55%,var(--k))}
+.hero{position:relative;height:clamp(260px,42vh,360px);overflow:hidden;flex:none}
+.hero .photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 22%}
+.hero::after{content:"";position:absolute;inset:0;background:linear-gradient(rgba(10,15,12,.35),rgba(10,15,12,0) 40%,rgba(6,107,51,.55))}
 .top{position:absolute;top:calc(12px + env(safe-area-inset-top,0));left:14px;right:14px;z-index:3;display:flex;justify-content:space-between;align-items:center}
-.chip{background:#fff;border-radius:14px;padding:6px 10px;box-shadow:0 6px 18px rgba(0,0,0,.18)}.chip img{display:block;height:28px;width:auto}
-.back{color:#fff;background:rgba(255,255,255,.2);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);padding:8px 14px;border-radius:999px;font-size:13px;text-decoration:none;font-weight:600}
-.toast{position:absolute;z-index:3;left:14px;bottom:46px;background:#fff;border-radius:14px;padding:8px 12px;display:flex;gap:8px;align-items:center;font-size:12px;font-weight:700;color:#0b2a6b;box-shadow:0 10px 24px rgba(0,0,0,.22);animation:float 3.6s ease-in-out infinite}
-.toast i{width:22px;height:22px;border-radius:50%;background:#2fcf78;color:#fff;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:13px}
-.toast small{display:block;font-weight:500;color:#5a6178;font-size:11px}
+.chip{background:#fff;border-radius:14px;padding:6px 10px;box-shadow:0 6px 18px rgba(0,0,0,.25)}.chip img{display:block;height:28px;width:auto}
+.back{color:#fff;background:rgba(10,15,12,.45);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);padding:8px 14px;border-radius:999px;font-size:13px;text-decoration:none;font-weight:600}
+.toast{position:absolute;z-index:3;left:14px;bottom:44px;background:#fff;border-radius:14px;padding:8px 12px;display:flex;gap:8px;align-items:center;font-size:12px;font-weight:700;color:var(--k);box-shadow:0 10px 24px rgba(0,0,0,.3);animation:float 3.6s ease-in-out infinite}
+.toast i{width:22px;height:22px;border-radius:50%;background:var(--g);color:#fff;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:13px}
+.toast small{display:block;font-weight:500;color:var(--mut);font-size:11px}
 @keyframes float{50%{transform:translateY(-7px)}}
-.sheet{position:relative;z-index:4;flex:1;background:#fff;border-radius:28px 28px 0 0;margin-top:-26px;padding:26px 20px calc(24px + env(safe-area-inset-bottom,0));box-shadow:0 -12px 30px rgba(0,30,120,.18);animation:up .6s cubic-bezier(.2,.8,.2,1) both}
+.sheet{position:relative;z-index:4;flex:1;background:#fff;border-radius:28px 28px 0 0;margin-top:-26px;padding:26px 20px calc(24px + env(safe-area-inset-bottom,0));box-shadow:0 -12px 30px rgba(0,0,0,.25);animation:up .6s cubic-bezier(.2,.8,.2,1) both}
 @keyframes up{from{opacity:0;transform:translateY(24px)}}
-.sheet h1{color:#0b2a6b;font-size:26px;margin:0 0 4px;letter-spacing:-.02em}
-.sub{color:#5a6178;font-size:14px;margin:0 0 18px}
+.sheet h1{color:var(--k);font-size:26px;margin:0 0 4px;letter-spacing:-.02em}
+.sub{color:var(--mut);font-size:14px;margin:0 0 18px}
 form{display:flex;flex-direction:column;gap:12px}
-input[type=text],input[type=email],input[type=tel],input[type=password]{width:100%;height:52px;border-radius:14px;border:1.5px solid #c3c5d9;padding:0 14px;font:500 16px 'Plus Jakarta Sans',sans-serif;color:#131b2e;background:#fff;outline:none;transition:border-color .2s,box-shadow .2s}
-input:focus{border-color:#0052FF;box-shadow:0 0 0 3px rgba(0,82,255,.18)}
-.pw{position:relative}.pw button{position:absolute;right:6px;top:7px;height:38px;padding:0 10px;border:0;background:none;color:#0052FF;font:600 13px 'Plus Jakarta Sans',sans-serif;cursor:pointer}
-.primary{height:54px;border:0;border-radius:999px;background:#0052FF;color:#fff;font:700 15px 'Plus Jakarta Sans',sans-serif;cursor:pointer;transition:transform .15s;box-shadow:0 10px 22px rgba(0,82,255,.28)}
+input[type=text],input[type=email],input[type=tel],input[type=password]{width:100%;height:52px;border-radius:14px;border:1.5px solid #cfd6d1;padding:0 14px;font:500 16px 'Plus Jakarta Sans',sans-serif;color:var(--k);background:#fff;outline:none;transition:border-color .2s,box-shadow .2s}
+input:focus{border-color:var(--g);box-shadow:0 0 0 3px rgba(11,143,69,.2)}
+.pw{position:relative}.pw button{position:absolute;right:6px;top:7px;height:38px;padding:0 10px;border:0;background:none;color:var(--g);font:600 13px 'Plus Jakarta Sans',sans-serif;cursor:pointer}
+.primary{height:54px;border:0;border-radius:999px;background:var(--g);color:#fff;font:700 15px 'Plus Jakarta Sans',sans-serif;cursor:pointer;transition:transform .15s;box-shadow:0 10px 22px rgba(11,143,69,.3)}
 .primary:active{transform:scale(.98)}.primary:disabled{opacity:.6}
-.ghost{height:52px;border-radius:999px;border:1.5px solid #0052FF;background:#fff;color:#0052FF;font:700 15px 'Plus Jakarta Sans',sans-serif;cursor:pointer}
-.link{background:none;border:0;color:#0052FF;font:600 13px 'Plus Jakarta Sans',sans-serif;cursor:pointer;padding:4px}
-.msg{font-size:13px;min-height:18px;margin:0}.err{color:#ba1a1a}.ok{color:#006c47}
-.foot{text-align:center;font-size:14px;color:#434656;margin:16px 0 0}.foot a{color:#0052FF;font-weight:700;text-decoration:none}
-.chk{display:flex;gap:8px;font-size:12px;color:#434656;align-items:flex-start}.chk input{margin-top:2px;accent-color:#0052FF}
+.link{background:none;border:0;color:var(--g);font:600 13px 'Plus Jakarta Sans',sans-serif;cursor:pointer;padding:4px}
+.msg{font-size:13px;min-height:18px;margin:0}.err{color:#ba1a1a}.ok{color:var(--g2)}
+.foot{text-align:center;font-size:14px;color:#3b443f;margin:16px 0 0}.foot a{color:var(--g);font-weight:700;text-decoration:none}
 .shake{animation:shake .4s}@keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+.chk{display:flex;gap:8px;font-size:12px;color:#3b443f;align-items:flex-start}.chk input{margin-top:2px;accent-color:var(--g)}
 .hide{display:none!important}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head><body><main>
 <section class="hero">
-  <img class="photo" src="hero-signup.jpg" alt="" onerror="this.remove()"/>
+  <img class="photo" src="hero-signup.jpg" alt="Friends celebrating together over a phone" onerror="this.remove()"/>
   <div class="top"><div class="chip"><img src="logo.png" alt="Fran-Tech"/></div><a class="back" href="index.html">&larr; Back</a></div>
-  <svg class="art" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 320" role="img" aria-label="A happy woman celebrating on her phone after a cash out"><defs>
-<linearGradient id="scr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3be8a2"/><stop offset="1" stop-color="#0a8a57"/></linearGradient>
-<radialGradient id="glow"><stop offset="0" stop-color="#fff" stop-opacity=".5"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
-<g id="note"><rect x="-26" y="-14" width="52" height="28" rx="4" fill="#2fcf78" stroke="#168a4c" stroke-width="2"/><rect x="-22" y="-10" width="44" height="20" rx="2" fill="none" stroke="#a6f0c6" stroke-width="1"/><circle cx="0" cy="0" r="9" fill="#c9f7de"/><text x="0" y="4.5" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="bold" font-size="12" fill="#168a4c">₦</text></g>
-<g id="coin"><circle r="11" fill="#FFC21A" stroke="#D99500" stroke-width="2"/><circle r="7" fill="none" stroke="#FFE08A" stroke-width="1.5"/><text x="0" y="4" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="bold" font-size="10" fill="#B07400">₦</text></g>
-</defs>
-<circle cx="200" cy="170" r="152" fill="url(#glow)"/>
-<path d="M179 43 L180.6 46.4 L184 48 L180.6 49.6 L179 53 L177.4 49.6 L174 48 L177.4 46.4Z" fill="#ffffff" />
-<circle cx="38" cy="28" r="3" fill="#7DD3FC"/>
-<circle cx="312" cy="24" r="2.5" fill="#7DD3FC"/>
-<circle cx="58" cy="121" r="2.5" fill="#ffffff"/>
-<circle cx="60" cy="151" r="4" fill="#ffffff"/>
-<path d="M77 62 L78.6 65.4 L82 67 L78.6 68.6 L77 72 L75.4 68.6 L72 67 L75.4 65.4Z" fill="#FFA94D" />
-<path d="M312 20 L313.6 23.4 L317 25 L313.6 26.6 L312 30 L310.4 26.6 L307 25 L310.4 23.4Z" fill="#7DD3FC" />
-<circle cx="217" cy="22" r="4" fill="#FF6B9D"/>
-<circle cx="82" cy="84" r="4" fill="#ffffff"/>
-<path d="M74 151 L75.6 154.4 L79 156 L75.6 157.6 L74 161 L72.4 157.6 L69 156 L72.4 154.4Z" fill="#6DFCBA" />
-<path d="M363 51 L364.6 54.4 L368 56 L364.6 57.6 L363 61 L361.4 57.6 L358 56 L361.4 54.4Z" fill="#FFD23F" />
-<rect x="306" y="173" width="6" height="3.5" rx="1.5" fill="#FF6B9D" transform="rotate(140 306 173)"/>
-<circle cx="378" cy="26" r="4" fill="#7DD3FC"/>
-<rect x="313" y="246" width="8" height="3.5" rx="1.5" fill="#ffffff" transform="rotate(63 313 246)"/>
-<path d="M55 152 L56.6 155.4 L60 157 L56.6 158.6 L55 162 L53.4 158.6 L50 157 L53.4 155.4Z" fill="#6DFCBA" />
-<rect x="51" y="40" width="6" height="3.5" rx="1.5" fill="#7DD3FC" transform="rotate(87 51 40)"/>
-<rect x="91" y="248" width="6" height="3.5" rx="1.5" fill="#ffffff" transform="rotate(19 91 248)"/>
-<rect x="318" y="137" width="6" height="3.5" rx="1.5" fill="#7DD3FC" transform="rotate(23 318 137)"/>
-<path d="M47 20 L48.6 23.4 L52 25 L48.6 26.6 L47 30 L45.4 26.6 L42 25 L45.4 23.4Z" fill="#FFA94D" />
-<rect x="362" y="220" width="10" height="3.5" rx="1.5" fill="#ffffff" transform="rotate(98 362 220)"/>
-<rect x="356" y="98" width="8" height="3.5" rx="1.5" fill="#FFD23F" transform="rotate(43 356 98)"/>
-<circle cx="326" cy="39" r="2.5" fill="#ffffff"/>
-<circle cx="161" cy="43" r="3" fill="#FFA94D"/>
-<circle cx="214" cy="244" r="3" fill="#FFD23F"/>
-<path d="M84 214 L85.6 217.4 L89 219 L85.6 220.6 L84 224 L82.4 220.6 L79 219 L82.4 217.4Z" fill="#ffffff" />
-<circle cx="197" cy="184" r="2.5" fill="#FF6B9D"/>
-<path d="M104 43 L105.6 46.4 L109 48 L105.6 49.6 L104 53 L102.4 49.6 L99 48 L102.4 46.4Z" fill="#FF6B9D" />
-<path d="M133 8 L134.6 11.4 L138 13 L134.6 14.6 L133 18 L131.4 14.6 L128 13 L131.4 11.4Z" fill="#ffffff" />
-<rect x="88" y="117" width="10" height="3.5" rx="1.5" fill="#7DD3FC" transform="rotate(144 88 117)"/>
-<path d="M177 37 L178.6 40.4 L182 42 L178.6 43.6 L177 47 L175.4 43.6 L172 42 L175.4 40.4Z" fill="#FFA94D" />
-<path d="M330 172 L331.6 175.4 L335 177 L331.6 178.6 L330 182 L328.4 178.6 L325 177 L328.4 175.4Z" fill="#FFA94D" />
-<path d="M41 121 L42.6 124.4 L46 126 L42.6 127.6 L41 131 L39.4 127.6 L36 126 L39.4 124.4Z" fill="#FFA94D" />
-<rect x="67" y="133" width="6" height="3.5" rx="1.5" fill="#FFA94D" transform="rotate(48 67 133)"/>
-<circle cx="48" cy="63" r="2.5" fill="#ffffff"/>
-<use href="#note" transform="translate(62 96) rotate(-18)"/>
-<use href="#note" transform="translate(346 66) rotate(16)"/>
-<use href="#note" transform="translate(338 206) rotate(-12)"/>
-<use href="#note" transform="translate(58 218) rotate(22)"/>
-<use href="#coin" transform="translate(118 44)"/><use href="#coin" transform="translate(300 150) scale(.85)"/><use href="#coin" transform="translate(96 160) scale(.8)"/>
-<ellipse cx="200" cy="318" rx="110" ry="9" fill="#00205f" opacity=".25"/>
-<!-- left arm raised -->
-<path d="M160 196 L134 150" stroke="#FF8A00" stroke-width="32" stroke-linecap="round"/>
-<path d="M134 150 L110 98" stroke="#7A4A2B" stroke-width="22" stroke-linecap="round"/>
-<circle cx="107" cy="88" r="14" fill="#7A4A2B"/><circle cx="96" cy="94" r="6" fill="#7A4A2B"/>
-<!-- body -->
-<path d="M146 200 Q200 172 254 200 L270 330 L130 330 Z" fill="#FF8A00"/>
-<g fill="#FFD23F" opacity=".95"><circle cx="172" cy="228" r="7"/><circle cx="214" cy="222" r="7"/><circle cx="238" cy="252" r="7"/><circle cx="190" cy="262" r="7"/><circle cx="154" cy="270" r="7"/><circle cx="226" cy="290" r="7"/><circle cx="174" cy="302" r="7"/></g>
-<g fill="#C2410C" opacity=".9"><circle cx="193" cy="240" r="3.5"/><circle cx="160" cy="246" r="3.5"/><circle cx="214" cy="270" r="3.5"/><circle cx="246" cy="278" r="3.5"/><circle cx="200" cy="300" r="3.5"/></g>
-<!-- neck -->
-<rect x="187" y="146" width="26" height="40" rx="12" fill="#5E3720"/>
-<path d="M178 190 Q200 214 222 190 Q200 178 178 190Z" fill="#7A4A2B"/>
-<!-- right arm raised with phone -->
-<path d="M242 196 L270 154" stroke="#FF8A00" stroke-width="32" stroke-linecap="round"/>
-<path d="M270 154 L290 112" stroke="#7A4A2B" stroke-width="22" stroke-linecap="round"/>
-<g transform="translate(12 -22) rotate(-14 296 92)">
-<rect x="274" y="48" width="44" height="78" rx="9" fill="#0f172a"/>
-<rect x="278" y="54" width="36" height="66" rx="6" fill="url(#scr)"/>
-<circle cx="296" cy="78" r="12" fill="#fff"/><path d="M289.5 78.5 l5 5 l9 -10" stroke="#0a8a57" stroke-width="3.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
-<text x="296" y="103" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="bold" font-size="9.5" fill="#fff">₦250,000</text>
-<text x="296" y="113" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="6.5" fill="#d9fff0">Cash out successful</text>
-</g>
-<circle cx="290" cy="112" r="13" fill="#7A4A2B"/><ellipse cx="311" cy="94" rx="4.6" ry="7" fill="#7A4A2B" transform="rotate(-14 311 94)"/>
-<!-- sparkles around phone -->
-<g stroke="#fff" stroke-width="3" stroke-linecap="round"><path d="M330 44 v14 M323 51 h14"/><path d="M262 40 v10 M257 45 h10"/><path d="M340 112 v10 M335 117 h10"/></g>
-<!-- head -->
-<path d="M158 112 Q152 52 200 44 Q248 52 242 112 Q242 120 236 124 Q222 78 200 76 Q178 78 164 124 Q158 120 158 112Z" fill="#171717"/>
-<ellipse cx="200" cy="116" rx="35" ry="40" fill="#7A4A2B"/>
-<ellipse cx="172" cy="128" rx="5" ry="9" fill="#7A4A2B"/><ellipse cx="228" cy="128" rx="5" ry="9" fill="#7A4A2B"/>
-<circle cx="166" cy="136" r="5" fill="#FFC21A"/><circle cx="234" cy="136" r="5" fill="#FFC21A"/>
-<!-- gele head wrap -->
-<path d="M156 96 Q146 34 200 30 Q256 32 244 96 Q232 70 200 68 Q168 70 156 96Z" fill="#E91E63"/>
-<path d="M162 78 Q200 52 240 78" stroke="#FF6FA3" stroke-width="5" fill="none" stroke-linecap="round"/>
-<path d="M170 60 Q200 40 232 62" stroke="#B3124A" stroke-width="4" fill="none" stroke-linecap="round"/>
-<path d="M236 58 Q268 40 262 74 Q250 84 238 72Z" fill="#E91E63"/><path d="M244 62 Q258 56 258 70" stroke="#FF6FA3" stroke-width="3" fill="none" stroke-linecap="round"/>
-<!-- face -->
-<path d="M182 108 q7 -9 14 0" stroke="#2b1a10" stroke-width="3.4" fill="none" stroke-linecap="round"/>
-<path d="M204 108 q7 -9 14 0" stroke="#2b1a10" stroke-width="3.4" fill="none" stroke-linecap="round"/>
-<path d="M180 98 q8 -5 16 -1 M204 97 q8 -4 16 1" stroke="#171717" stroke-width="2.6" fill="none" stroke-linecap="round"/>
-<path d="M181 126 Q200 152 219 126 Q200 130 181 126Z" fill="#7a1f1f"/>
-<path d="M184 126.5 Q200 131 216 126.5 Q200 138 184 126.5Z" fill="#fff"/>
-<path d="M190 139 Q200 145 210 139 Q200 135 190 139Z" fill="#e8737a"/>
-<circle cx="175" cy="123" r="6" fill="#ff6b8b" opacity=".35"/><circle cx="225" cy="123" r="6" fill="#ff6b8b" opacity=".35"/>
-<path d="M200 112 q-3 6 0 9" stroke="#5E3720" stroke-width="2" fill="none" stroke-linecap="round"/>
-</svg>
   <div class="toast"><i>&#10003;</i><span>Cash out successful<small>&#8358;250,000 received</small></span></div>
 </section>
 <section class="sheet">
   <h1>Create your account</h1><p class="sub">Join a savings circle with people you trust.</p>
-  <div class="card"><form id="f" novalidate>
+  <form id="f" novalidate>
     <input id="name" type="text" placeholder="Full name" autocomplete="name"/>
     <input id="phone" type="tel" placeholder="Phone number (0803 123 4567)" autocomplete="tel"/>
     <input id="email" type="email" placeholder="Email address" autocomplete="email"/>
@@ -147,7 +55,7 @@ input:focus{border-color:#0052FF;box-shadow:0 0 0 3px rgba(0,82,255,.18)}
     <p class="msg" id="msg" role="status"></p>
     <button class="primary" id="go">Create account</button>
   </form>
-  <p class="foot">Already have an account? <a href="login.html">Log in</a></p></div>
+  <p class="foot">Already have an account? <a href="login.html">Log in</a></p>
 </section>
 </main>
 <script>
@@ -167,7 +75,7 @@ $("f").onsubmit=async e=>{
   const b=$("go");b.disabled=true;b.textContent="Creating account…";say("");
   const {data,error}=await sb.auth.signUp({email,password,options:{data:{full_name:name,phone}}});
   if(error){b.disabled=false;b.textContent="Create account";return fail(/already registered/i.test(error.message)?"This email already has an account. Log in instead.":error.message)}
-  if(data.session){sessionStorage.setItem("frantech_unlocked","1");say("Account created. Taking you in…",true);setTimeout(()=>location.href="dashboard.html",700)}
+  if(data.session){sessionStorage.setItem("frantech_unlocked","1");try{await sb.rpc("claim_staff_invite")}catch(e){}say("Account created. Taking you in…",true);setTimeout(()=>location.href="dashboard.html",700)}
   else{say("Account created. Log in to continue.",true);setTimeout(()=>location.href="login.html",1200)}
 };
 </script></body></html>
