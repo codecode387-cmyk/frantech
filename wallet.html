@@ -6,6 +6,7 @@
 <script src="https://cdn.tailwindcss.com/3.4.17"></script><script src="theme.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="config.js"></script><script src="app.js"></script>
+<style>html,body{max-width:100%;overflow-x:hidden}</style>
 </head>
 <body class="invisible bg-surface font-body-md text-on-surface antialiased min-h-screen">
 <header id="hdr"></header>
@@ -51,7 +52,7 @@
     due.sort((a,b)=>a.date-b.date);
     const upcoming=groups.filter(g=>g.status==='active'&&App.cur(g)<g.max_members).map(g=>({g,date:App.due(g,App.cur(g)+1)})).sort((a,b)=>a.date-b.date)[0];
 
-    let h='<section class="rise relative w-full rounded-2xl bg-gradient-to-br from-primary-container via-primary to-[#002f9c] text-on-primary p-space-md shadow-[0_12px_30px_-6px_rgba(0,82,255,0.35)] overflow-hidden" style="--i:0"><div class="absolute -right-12 -top-12 w-48 h-48 rounded-full bg-white/10 blur-2xl pointer-events-none"></div><div class="relative z-10 flex flex-col gap-space-sm">'+
+    let h='<section class="rise relative w-full rounded-2xl bg-gradient-to-br from-[#16a34a] via-[#0B8F45] to-[#064e2b] text-on-primary p-space-md shadow-[0_12px_30px_-6px_rgba(11,143,69,0.35)] overflow-hidden" style="--i:0"><div class="absolute -right-12 -top-12 w-48 h-48 rounded-full bg-white/10 blur-2xl pointer-events-none"></div><div class="relative z-10 flex flex-col gap-space-sm">'+
       '<div class="flex items-center justify-between"><div class="flex items-center gap-space-xs"><span class="font-label-md text-label-md text-on-primary-container tracking-wide">Total contributed</span><button id="eye" aria-label="Hide amount" class="p-1 rounded-full text-on-primary-container hover:bg-white/10 press flex items-center" type="button"><span id="eyeI" class="material-symbols-outlined text-[18px]">visibility</span></button></div><div class="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center"><span class="material-symbols-outlined text-[18px]" style="font-variation-settings:\'FILL\' 1">account_balance_wallet</span></div></div>'+
       '<span id="amt" class="font-currency-display text-currency-display tracking-tight select-none">₦0</span>'+
       '<div class="grid grid-cols-2 gap-2 pt-1"><div class="rounded-xl bg-white/15 p-2.5"><p class="font-label-sm text-label-sm text-on-primary-container">Payments confirmed</p><p class="font-headline-sm text-headline-sm">'+confirmedN+'</p></div><div class="rounded-xl bg-white/15 p-2.5"><p class="font-label-sm text-label-sm text-on-primary-container">Being checked</p><p class="font-headline-sm text-headline-sm">'+(hid?'₦ • • •':App.money(checkingAmt))+'</p></div></div></div></section>';
