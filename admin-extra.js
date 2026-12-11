@@ -20,7 +20,6 @@
       b.className='press w-full h-12 px-3 rounded-xl flex items-center gap-3 font-label-lg text-label-lg text-left '+(on?'bg-primary-container text-on-primary':'text-on-surface');
       b.querySelector('.fm-n').innerHTML=n?'<span class="min-w-[20px] h-5 px-1.5 rounded-full bg-error text-on-error font-label-sm text-label-sm flex items-center justify-center">'+n+'</span>':'';
     });
-    const so=drawer.querySelector('[data-go="staff"]');if(so)so.classList.toggle('hidden',!owner);
   }
   const open=()=>{paint();drawer.classList.remove('off')},close=()=>drawer.classList.add('off');
 
@@ -96,8 +95,11 @@
   // ---------------- Staff ----------------
   async function staff(){
     const body=$('body');
-    if(!owner){const r=await sb.rpc('fa_is_owner');owner=r.data===true}
-    if(!owner){body.innerHTML='<div class="'+card+' text-center py-8"><span class="material-symbols-outlined text-outline text-[36px]">lock</span><p class="font-headline-sm text-headline-sm mt-2">Owner only</p><p class="font-body-sm text-body-sm text-on-surface-variant">Only the owner can invite or block staff.</p></div>';return}
+    body.innerHTML='<div class="shimmer h-24 rounded-xl"></div>';
+    const o=await sb.rpc('fa_is_owner');
+    owner=o.data===true||o.data==='true'||(Array.isArray(o.data)&&o.data[0]===true);
+    if(cur!=='staff')return;
+    if(!owner){body.innerHTML='<div class="'+card+' text-center py-8"><span class="material-symbols-outlined text-outline text-[36px]">lock</span><p class="font-headline-sm text-headline-sm mt-2">Owner only</p><p class="font-body-sm text-body-sm text-on-surface-variant">Only the owner can invite or block staff.</p>'+(o.error?'<p class="font-body-sm text-body-sm text-error mt-2 px-4 break-words">Could not check owner: '+esc(o.error.message)+'<br>Run staff-and-details-setup.sql in Supabase.</p>':'')+'</div>';return}
     const {data,error}=await sb.rpc('admin_staff_list');
     if(cur!=='staff')return;
     if(error){body.innerHTML='<div class="rounded-xl bg-error-container text-on-error-container p-4 font-body-md text-body-md">'+esc(error.message)+'</div>';return}
