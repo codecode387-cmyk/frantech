@@ -5,7 +5,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet"/>
 <script src="https://cdn.tailwindcss.com/3.4.17"></script><script src="theme.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js"></script><script src="app.js"></script>
+<script src="config.js"></script><script src="app.js"></script><script src="push.js"></script>
 <style>html,body{max-width:100%;overflow-x:hidden}#nudges:empty{display:none}#ntf{position:fixed;left:10px;right:10px;top:calc(8px + env(safe-area-inset-top,0px));z-index:200;display:flex;flex-direction:column;gap:8px;pointer-events:none}#ntf .n{pointer-events:auto;background:#fff;color:#0A0F0C;border-radius:16px;padding:12px 14px;box-shadow:0 14px 34px rgba(0,0,0,.35);border-left:5px solid #0B8F45;animation:nin .35s cubic-bezier(.2,.8,.2,1) both}@keyframes nin{from{opacity:0;transform:translateY(-20px)}}#ntf .n b{display:block;font-size:15px}#ntf .n p{margin:2px 0 8px;font-size:13px;color:#3b443f;word-break:break-word}#ntf .n button{height:36px;padding:0 16px;border:0;border-radius:999px;background:#0B8F45;color:#fff;font-weight:700;font-size:13px}</style>
 </head>
 <body class="invisible bg-surface font-body-md text-on-surface antialiased min-h-screen">
@@ -145,7 +145,7 @@
     const box=document.getElementById('nudges');if(!box||(window.Notification&&Notification.permission==='granted'&&localStorage.getItem('frantech_snd')))return;
     const c=document.createElement('div');c.className='rise flex items-center gap-3 rounded-xl bg-surface-container-lowest p-3.5 shadow-sm';
     c.innerHTML='<span class="material-symbols-outlined text-primary text-[26px]">notifications_active</span><div class="flex-1 min-w-0"><p class="font-label-lg text-label-lg">Turn on alert sounds</p><p class="font-body-sm text-body-sm text-on-surface-variant">Hear a bing when a payment, receipt or payout changes.</p></div><button class="press px-3 py-1.5 rounded-full bg-primary text-on-primary font-label-md text-label-md" type="button">Turn on</button>';
-    c.querySelector('button').onclick=async()=>{unlock();bing();localStorage.setItem('frantech_snd','1');try{if(window.Notification&&Notification.permission==='default')await Notification.requestPermission()}catch(e){}c.remove()};
+    c.querySelector('button').onclick=async()=>{unlock();bing();localStorage.setItem('frantech_snd','1');try{await FranPush.enable();App.toast('Phone alerts are on.')}catch(e){App.toast(e.message||'Could not turn on phone alerts.',false)}c.remove()};
     box.appendChild(c);
   }
   async function start(){
