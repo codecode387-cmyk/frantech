@@ -30,9 +30,8 @@ input:focus{border-color:var(--g);box-shadow:0 0 0 3px rgba(11,143,69,.2)}
 .pw{position:relative}.pw button{position:absolute;right:6px;top:7px;height:38px;padding:0 10px;border:0;background:none;color:var(--g);font:600 13px 'Plus Jakarta Sans',sans-serif;cursor:pointer}
 .primary{height:54px;border:0;border-radius:999px;background:var(--g);color:#fff;font:700 15px 'Plus Jakarta Sans',sans-serif;cursor:pointer;transition:transform .15s;box-shadow:0 10px 22px rgba(11,143,69,.3)}
 .primary:active{transform:scale(.98)}.primary:disabled{opacity:.6}
-.social{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.social{display:grid;grid-template-columns:1fr;gap:10px;margin-bottom:14px}
 .sbtn{height:50px;border-radius:999px;border:1.5px solid #cfd6d1;background:#fff;color:var(--k);font:600 14px 'Plus Jakarta Sans',sans-serif;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;min-width:0}
-.sbtn.apple{background:var(--k);border-color:var(--k);color:#fff}
 .sbtn:active{transform:scale(.98)}.sbtn:disabled{opacity:.6}
 .sbtn svg{width:20px;height:20px;flex:none}
 .or{display:flex;align-items:center;gap:10px;color:var(--mut);font-size:12px;margin:0 0 14px}.or::before,.or::after{content:"";flex:1;height:1px;background:#e1e6e2}
@@ -53,8 +52,7 @@ input:focus{border-color:var(--g);box-shadow:0 0 0 3px rgba(11,143,69,.2)}
 <section class="sheet">
   <h1>Create your account</h1><p class="sub">Join a savings circle with people you trust.</p>
   <div class="social">
-    <button class="sbtn" id="gBtn" type="button"><svg viewBox="0 0 24 24"><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5a5.6 5.6 0 0 1-2.4 3.7v3h3.9c2.3-2.1 3.5-5.2 3.5-8.9z"/><path fill="#34A853" d="M12 24c3.2 0 6-1.1 7.9-2.9l-3.9-3c-1.1.7-2.4 1.2-4 1.2-3.1 0-5.7-2.1-6.6-4.9H1.4v3.1A12 12 0 0 0 12 24z"/><path fill="#FBBC05" d="M5.4 14.4a7.2 7.2 0 0 1 0-4.8V6.5H1.4a12 12 0 0 0 0 11z"/><path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4A12 12 0 0 0 1.4 6.5l4 3.1C6.3 6.9 8.9 4.8 12 4.8z"/></svg>Google</button>
-    <button class="sbtn apple" id="aBtn" type="button"><svg viewBox="0 0 24 24" fill="#fff"><path d="M16.4 12.6c0-2.5 2-3.7 2.1-3.8-1.2-1.7-3-1.9-3.6-2-1.5-.2-3 .9-3.8.9s-2-.9-3.2-.8A4.8 4.8 0 0 0 4 9.3c-1.7 3-.4 7.4 1.2 9.8.8 1.2 1.8 2.5 3.1 2.4 1.2-.1 1.7-.8 3.2-.8s1.9.8 3.2.8 2.2-1.2 3-2.400a10 10 0 0 0 1.4-2.800c-.1 0-2.700-1-2.700-3.900zM14 5.200c.7-.8 1.100-1.900 1-3-1 0-2.100.7-2.800 1.500-.6.700-1.200 1.800-1 2.900 1.100.1 2.100-.5 2.800-1.400z"/></svg>Apple</button>
+    <button class="sbtn" id="gBtn" type="button"><svg viewBox="0 0 24 24"><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5a5.6 5.6 0 0 1-2.4 3.7v3h3.9c2.3-2.1 3.5-5.2 3.5-8.9z"/><path fill="#34A853" d="M12 24c3.2 0 6-1.1 7.9-2.9l-3.9-3c-1.1.7-2.4 1.2-4 1.2-3.1 0-5.7-2.1-6.6-4.9H1.4v3.1A12 12 0 0 0 12 24z"/><path fill="#FBBC05" d="M5.4 14.4a7.2 7.2 0 0 1 0-4.8V6.5H1.4a12 12 0 0 0 0 11z"/><path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4A12 12 0 0 0 1.4 6.5l4 3.1C6.3 6.9 8.9 4.8 12 4.8z"/></svg>Continue with Google</button>
   </div>
   <p class="or">or sign up with email</p>
   <form id="f" novalidate>
@@ -76,18 +74,16 @@ function fail(t){say(t);const f=$("f");f.classList.remove("shake");void f.offset
 $("eye").onclick=()=>{const p=$("pass"),s=p.type==="password";p.type=s?"text":"password";$("eye").textContent=s?"Hide":"Show"};
 sb.auth.getSession().then(({data})=>{if(data.session)location.replace("login.html")});
 
-// Google / Apple (iCloud) sign-in: the provider sends the person back to login.html, which lets them in
+// Google sign-in: the provider sends the person back to login.html, which lets them in
 async function social(provider){
   if(!$("terms").checked)return fail("Accept the terms to continue.");
   say("");
-  const btn=provider==="google"?$("gBtn"):$("aBtn");btn.disabled=true;
+  const btn=$("gBtn");btn.disabled=true;
   const opts={redirectTo:location.origin+location.pathname.replace(/[^/]*$/,"")+"login.html"};
-  if(provider==="apple")opts.scopes="name email";
   const {error}=await sb.auth.signInWithOAuth({provider,options:opts});
   if(error){btn.disabled=false;fail(/not enabled|unsupported/i.test(error.message)?"This sign-in option is not switched on yet.":error.message)}
 }
 $("gBtn").onclick=()=>social("google");
-$("aBtn").onclick=()=>social("apple");
 
 $("f").onsubmit=async e=>{
   e.preventDefault();
