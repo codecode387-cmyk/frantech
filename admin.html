@@ -3,9 +3,9 @@
 <meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0, viewport-fit=cover" name="viewport"/>
 <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet"/>
-<script src="https://cdn.tailwindcss.com/3.4.17"></script><script src="theme.js"></script>
+<script src="https://cdn.tailwindcss.com/3.4.17"></script><script src="theme.js"></script><script src="green.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js"></script><script src="app.js"></script>
+<script src="config.js"></script><script src="app.js"></script><script src="freq.js"></script>
   <script src="admin-extra.js"></script>
 </head>
 <body class="invisible bg-surface font-body-md text-on-surface antialiased min-h-screen">
@@ -22,17 +22,26 @@
   const {profile,user}=await App.init({title:'Admin',active:'profile'});
   if(!profile.is_admin){location.replace('dashboard.html');return}
   const $=id=>document.getElementById(id), body=$('body');
-  let tab='groups',filter='submitted',kfilter='pending',D={groups:[],members:[],accts:[],contribs:[],payouts:[],kycs:[],kycErr:null,threads:[],chatErr:null},openMembers={},showForm=false,freq='weekly',openThread=null,poll=null;
+  let tab='groups',filter='submitted',kfilter='pending',D={groups:[],members:[],accts:[],contribs:[],payouts:[],kycs:[],kycErr:null,threads:[],chatErr:null},openMembers={},showForm=false,openThread=null,poll=null;
   const inp='class="w-full h-12 px-4 rounded-xl bg-surface-container-low text-on-surface font-body-md text-body-md outline-none focus:ring-2 focus:ring-primary-container"';
   const ta='class="w-full px-4 py-3 rounded-xl bg-surface-container-low text-on-surface font-body-md text-body-md outline-none focus:ring-2 focus:ring-primary-container resize-none" rows="3"';
   const gname=id=>(D.groups.find(g=>g.id===id)||{}).title||'Group';
   const mname=(gid,uid)=>(D.members.find(m=>m.group_id===gid&&m.user_id===uid)||{}).full_name||'Member';
   const card='rounded-xl bg-surface-container-lowest p-space-md shadow-[0_4px_20px_-2px_rgba(15,23,42,0.05)]';
 
+  // ---- frequency pickers (every day / week / 2 weeks / month / custom) ----
+  const FREQ_OPTS=[['1:day','Every day'],['1:week','Every week'],['2:week','Every 2 weeks'],['1:month','Every month'],['custom','Custom…']];
+  const freqPicker=(p,def)=>'<select id="'+p+'f" '+inp+'>'+FREQ_OPTS.map(([v,l])=>'<option value="'+v+'"'+(v===def?' selected':'')+'>'+l+'</option>').join('')+'</select>'+
+    '<div id="'+p+'c" style="display:none" class="grid-cols-2 gap-2 mt-2"><input id="'+p+'n" '+inp+' inputmode="numeric" placeholder="Every how many?"/><select id="'+p+'u" '+inp+'><option value="day">Day(s)</option><option value="week">Week(s)</option><option value="month">Month(s)</option></select></div>';
+  const readFreq=p=>{const v=$(p+'f').value;if(v==='custom'){const n=parseInt($(p+'n').value,10);return n>0&&n<=365?{every:n,unit:$(p+'u').value}:null}const [e,u]=v.split(':');return {every:+e,unit:u}};
+  const freqText=f=>f.every===1?f.unit:f.every+' '+f.unit+'s';
+  const fdays=f=>f?f.every*({day:1,week:7,month:30}[f.unit]):0;
+
   async function load(){
     const [g,m,a,c,p,k,th]=await Promise.all([sb.from('groups').select('*').order('created_at',{ascending:false}),sb.from('group_members').select('*').order('slot'),sb.from('group_accounts').select('*'),sb.from('contributions').select('*').order('submitted_at',{ascending:false}),sb.from('payouts').select('*'),sb.rpc('admin_kyc_list'),sb.rpc('support_admin_threads')]);
     if(g.error){body.innerHTML='<div class="rounded-xl bg-error-container text-on-error-container p-4 font-body-md text-body-md">Run admin-setup.sql in Supabase first.<br>'+App.esc(g.error.message)+'</div>';return}
     D={groups:g.data||[],members:m.data||[],accts:a.data||[],contribs:c.data||[],payouts:p.data||[],kycs:k.error?[]:(k.data||[]),kycErr:k.error?k.error.message:null,threads:th.error?[]:(th.data||[]),chatErr:th.error?th.error.message:null};
+    try{await Sched.load()}catch(e){}
     draw();
   }
   function tabs(){
@@ -51,10 +60,11 @@
       '<div><label class="font-label-md text-label-md block mb-1">About this group (members will read this)</label><textarea id="gd" '+ta+' maxlength="2000" placeholder="e.g. A weekly savings circle for market women in Ikeja. Everyone pays every Friday. Members are people we know and trust."></textarea></div>'+
       '<div><label class="font-label-md text-label-md block mb-1">Rules &amp; details (optional)</label><textarea id="gr" '+ta+' maxlength="2000" placeholder="e.g. Pay before 6pm on the due date. Late payment is not allowed. Upload a clear receipt every time."></textarea></div>'+
       '<div><label class="font-label-md text-label-md block mb-1">Category</label><select id="gc" '+inp+'><option value="family">Family</option><option value="business">Business</option><option value="land">Land</option><option value="education">Education</option><option value="travel">Travel</option><option value="other">Other</option></select></div>'+
-      '<p class="font-label-lg text-label-lg pt-1">Contributions</p>'+
-      '<div><label class="font-label-md text-label-md block mb-1">Contribution amount (₦)</label><input id="ga" '+inp+' inputmode="numeric" placeholder="e.g. 10000"/></div>'+
-      '<div><label class="font-label-md text-label-md block mb-1">How often do members pay?</label><div class="relative grid grid-cols-2 p-1 rounded-full bg-surface-container-low"><div id="fp" class="absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-full bg-primary-container shadow transition-transform duration-300"></div><button type="button" data-f="weekly" class="relative z-10 py-2 font-label-md text-label-md">Weekly</button><button type="button" data-f="monthly" class="relative z-10 py-2 font-label-md text-label-md">Monthly</button></div></div>'+
-      '<div><label class="font-label-md text-label-md block mb-1">Number of members</label><input id="gm" '+inp+' inputmode="numeric" placeholder="e.g. 10"/><p id="gh" class="font-body-sm text-body-sm text-on-surface-variant mt-1"></p></div>'+
+      '<p class="font-label-lg text-label-lg pt-1">Contributions &amp; payouts</p>'+
+      '<div><label class="font-label-md text-label-md block mb-1">Contribution amount (₦) each time a member pays</label><input id="ga" '+inp+' inputmode="numeric" placeholder="e.g. 10000"/></div>'+
+      '<div><label class="font-label-md text-label-md block mb-1">How often do members pay?</label>'+freqPicker('c','1:week')+'</div>'+
+      '<div><label class="font-label-md text-label-md block mb-1">Number of members (also the number of payout turns)</label><input id="gm" '+inp+' inputmode="numeric" placeholder="e.g. 10"/></div>'+
+      '<div><label class="font-label-md text-label-md block mb-1">How often is a member paid out?</label>'+freqPicker('p','1:week')+'<p id="gh" class="font-body-sm text-body-sm text-on-surface-variant mt-1"></p></div>'+
       '<div><label class="font-label-md text-label-md block mb-1">Amount each member RECEIVES on their turn (₦)</label><input id="gp" '+inp+' inputmode="numeric" placeholder="e.g. 100000"/><p id="gph" class="font-body-sm text-body-sm text-on-surface-variant mt-1"></p></div>'+
       '<p class="font-label-lg text-label-lg pt-1">Account members will pay into</p>'+
       '<div><label class="font-label-md text-label-md block mb-1">Bank</label><input id="gb" list="banks" '+inp+'/></div><div><label class="font-label-md text-label-md block mb-1">Account number</label><input id="gn" '+inp+' inputmode="numeric" maxlength="10"/></div><div><label class="font-label-md text-label-md block mb-1">Account name</label><input id="gan" '+inp+'/></div>'+
@@ -62,7 +72,7 @@
     h+=D.groups.length?D.groups.map((g,i)=>{
       const mem=D.members.filter(m=>m.group_id===g.id),ac=D.accts.find(a=>a.group_id===g.id),full=mem.length>=g.max_members;
       const badge={open:['Open','bg-secondary-fixed/40 text-secondary'],active:['Running','bg-primary-fixed text-primary'],completed:['Completed','bg-surface-container-high text-on-surface-variant']}[g.status];
-      return '<div class="rise '+card+'" style="--i:'+Math.min(i,6)+'"><div class="flex items-start justify-between gap-2"><div class="min-w-0"><h3 class="font-headline-sm text-headline-sm truncate">'+App.esc(g.title)+'</h3><p class="font-body-sm text-body-sm text-on-surface-variant">'+App.money(g.contribution_amount)+' per '+App.per(g)+' · '+mem.length+'/'+g.max_members+' joined</p></div><span class="px-2.5 py-1 rounded-full font-label-sm text-label-sm font-semibold '+badge[1]+'">'+badge[0]+'</span></div>'+
+      return '<div class="rise '+card+'" style="--i:'+Math.min(i,6)+'"><div class="flex items-start justify-between gap-2"><div class="min-w-0"><h3 class="font-headline-sm text-headline-sm truncate">'+App.esc(g.title)+'</h3><p class="font-body-sm text-body-sm text-on-surface-variant">'+App.money(g.contribution_amount)+' every '+App.per(g)+' · paid out every '+App.payPer(g)+' · '+mem.length+'/'+g.max_members+' joined</p></div><span class="px-2.5 py-1 rounded-full font-label-sm text-label-sm font-semibold '+badge[1]+'">'+badge[0]+'</span></div>'+
         (g.description?'<p class="font-body-sm text-body-sm text-on-surface-variant mt-2 line-clamp-2">'+App.esc(g.description)+'</p>':'')+
         '<p class="font-body-sm text-body-sm text-on-surface-variant mt-2">Each member receives <strong class="text-on-surface">'+App.money(App.pot(g))+'</strong> on their turn'+(g.status!=='completed'?' <button data-pe="'+g.id+'" class="text-primary font-semibold underline" type="button">Edit</button>':'')+'</p>'+
         (ac?'<p class="font-body-sm text-body-sm text-on-surface-variant mt-1">Pay to: <strong class="text-on-surface">'+App.esc(ac.bank_name)+' · '+App.esc(ac.account_number)+' · '+App.esc(ac.account_name)+'</strong></p>':'')+
@@ -86,14 +96,19 @@
     });
   }
   function wireForm(){
-    const paint=()=>{$('fp').style.transform=freq==='weekly'?'none':'translateX(100%)';body.querySelectorAll('[data-f]').forEach(b=>b.className='relative z-10 py-2 font-label-md text-label-md '+(b.dataset.f===freq?'text-on-primary':'text-on-surface-variant'))};
-    body.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{freq=b.dataset.f;paint();hint()});paint();
     let gpTouched=false;
-    const hint=()=>{const a=+$('ga').value.replace(/\D/g,''),n=+$('gm').value,pot=a*n;
-      $('gh').textContent=(a&&n>1)?'Runs for '+n+' '+(freq==='weekly'?'weeks':'months')+'. Members pay in '+App.money(pot)+' in total per turn.':'';
+    const hint=()=>{
+      const a=+$('ga').value.replace(/\D/g,''),n=+$('gm').value,cf=readFreq('c'),pf=readFreq('p');
+      const per=(cf&&pf)?Math.max(1,Math.round(fdays(pf)/fdays(cf))):1,pot=a*n*per;
+      $('gh').textContent=(a&&n>1&&cf&&pf)?'Members pay every '+freqText(cf)+'. One member is paid every '+freqText(pf)+' ('+per+' payment'+(per>1?'s':'')+' per turn from each member). The group runs '+n+' turns. Collected per turn: '+App.money(pot)+'.':'';
       if(!gpTouched&&pot)$('gp').value=pot;
       const p=+$('gp').value.replace(/\D/g,'');
-      $('gph').textContent=!pot||!p?'':(p===pot?'Each member receives the full amount collected.':(p<pot?'You keep '+App.money(pot-p)+' per turn (service fee).':'Warning: members would receive '+App.money(p-pot)+' MORE than the group collects.'))};
+      $('gph').textContent=!pot||!p?'':(p===pot?'Each member receives the full amount collected.':(p<pot?'You keep '+App.money(pot-p)+' per turn (service fee).':'Warning: members would receive '+App.money(p-pot)+' MORE than the group collects.'));
+    };
+    ['c','p'].forEach(p=>{
+      $(p+'f').onchange=()=>{$(p+'c').style.display=$(p+'f').value==='custom'?'grid':'none';hint()};
+      $(p+'n').oninput=hint;$(p+'u').onchange=hint;
+    });
     $('gp').oninput=()=>{gpTouched=true;hint()};
     $('ga').oninput=hint;$('gm').oninput=hint;$('gn').oninput=e=>e.target.value=e.target.value.replace(/\D/g,'').slice(0,10);
     $('gs').onclick=async()=>{
@@ -101,12 +116,18 @@
       const bad=x=>{e.textContent=x;const f=$('gf');f.classList.remove('shake');void f.offsetWidth;f.classList.add('shake')};
       if(t.length<3)return bad('Enter a group name.');if(d.length<10)return bad('Write a short description so members know what the group is about.');
       if(!a)return bad('Enter the contribution amount.');
+      const cf=readFreq('c'),pf=readFreq('p');
+      if(!cf)return bad('Enter how often members pay (1 to 365).');
+      if(!pf)return bad('Enter how often a member is paid out (1 to 365).');
+      if(fdays(pf)<fdays(cf))return bad('A member cannot be paid more often than members pay in.');
       const pay=+$('gp').value.replace(/\D/g,'');if(!pay)return bad('Enter how much each member receives on their turn.');
       if(!(n>=2&&n<=60))return bad('Members must be between 2 and 60.');if(b.length<2)return bad('Enter the bank.');
       if(!/^\d{10}$/.test(an))return bad('Account number must be 10 digits.');if(anm.length<2)return bad('Enter the account name.');
       const s=$('gs');s.disabled=true;s.textContent='Posting…';e.textContent='';
-      const r=await sb.from('groups').insert({title:t,category:$('gc').value,contribution_amount:a,frequency:freq,max_members:n,created_by:user.id}).select('id').single();
-      if(r.error){s.disabled=false;s.textContent='Post group';return bad(r.error.message)}
+      const r=await sb.from('groups').insert({title:t,category:$('gc').value,contribution_amount:a,max_members:n,created_by:user.id,
+        frequency:pf.unit==='month'?'monthly':'weekly',
+        pay_every:cf.every,pay_unit:cf.unit,payout_every:pf.every,payout_unit:pf.unit}).select('id').single();
+      if(r.error){s.disabled=false;s.textContent='Post group';return bad(/pay_every|pay_unit|payout_/.test(r.error.message)?'Run frequency-and-staff.sql in Supabase first. ('+r.error.message+')':r.error.message)}
       const r2=await sb.from('group_accounts').insert({group_id:r.data.id,bank_name:b,account_number:an,account_name:anm});
       if(r2.error){await sb.from('groups').delete().eq('id',r.data.id);s.disabled=false;s.textContent='Post group';return bad(r2.error.message)}
       const r3=await sb.rpc('publish_group',{p_group:r.data.id,p_description:d,p_rules:ru,p_payout:pay});
@@ -132,7 +153,6 @@
     body.querySelectorAll('[data-cpn]').forEach(b=>b.onclick=()=>App.copy(b.dataset.cpn));
     body.querySelectorAll('[data-kok]').forEach(b=>b.onclick=async()=>{if(!confirm('Approve this member? They will be able to join any group.'))return;await kreview(b.dataset.kok,true)});
     body.querySelectorAll('[data-kno]').forEach(b=>b.onclick=async()=>{const n=prompt('Why is this rejected? (the member will see this)','The photos are not clear or the name does not match. Please submit again.');if(n!==null)await kreview(b.dataset.kno,false,n)});
-    // private photos: signed links
     const paths=[];rows.forEach(c=>{paths.push(c.front_path,c.back_path)});if(!paths.length)return;
     const {data}=await sb.storage.from('kyc-docs').createSignedUrls(paths,900);
     const url={};(data||[]).forEach(x=>{if(x.signedUrl)url[x.path]=x.signedUrl});
@@ -146,7 +166,7 @@
     App.toast(ok?'Member approved. They can now join any group.':'Rejected. The member was notified.');load();
   }
 
-  // ---------------- Chats (members who tapped "Talk to a real person") ----------------
+  // ---------------- Chats ----------------
   function paintThreads(){
     if(tab!=='chats'||openThread)return;
     const rows=D.threads;
@@ -196,7 +216,6 @@
     body.querySelectorAll('[data-fl]').forEach(b=>b.onclick=()=>{filter=b.dataset.fl;drawReceipts()});
     body.querySelectorAll('[data-ok]').forEach(b=>b.onclick=()=>review(b.dataset.ok,true));
     body.querySelectorAll('[data-no]').forEach(b=>b.onclick=()=>{const n=prompt('Why is this receipt rejected? (the member will see this)','The receipt is not clear. Please upload it again.');if(n!==null)review(b.dataset.no,false,n)});
-    // signed links (private bucket)
     const paths=rows.map(c=>c.receipt_path);if(!paths.length)return;
     const {data}=await sb.storage.from('receipts').createSignedUrls(paths,900);
     const url={};(data||[]).forEach(x=>{if(x.signedUrl)url[x.path]=x.signedUrl});
@@ -236,7 +255,7 @@
             (isNow&&!paid&&r?'<button data-po="'+g.id+':'+k+':'+(ok.length<g.max_members?1:0)+'" class="press mt-2 w-full h-11 rounded-full '+(ok.length<g.max_members?'bg-surface-container-high text-on-surface':'bg-primary-container text-on-primary')+' font-label-md text-label-md" type="button">'+(ok.length<g.max_members?'Mark payout sent anyway':'Mark payout sent')+'</button>':'')+'</div>';
         }
       }
-      return '<div class="rise '+card+'"><div class="flex items-start justify-between gap-2"><div class="min-w-0"><h3 class="font-headline-sm text-headline-sm truncate">'+App.esc(g.title)+'</h3><p class="font-body-sm text-body-sm text-on-surface-variant">Each member receives '+App.money(amt)+' · '+mem.length+'/'+g.max_members+' joined'+(g.status==='active'?' · period '+cur+' of '+g.max_members:'')+'</p></div><span class="px-2.5 py-1 rounded-full font-label-sm text-label-sm font-semibold '+badge[1]+'">'+badge[0]+'</span></div>'+
+      return '<div class="rise '+card+'"><div class="flex items-start justify-between gap-2"><div class="min-w-0"><h3 class="font-headline-sm text-headline-sm truncate">'+App.esc(g.title)+'</h3><p class="font-body-sm text-body-sm text-on-surface-variant">Each member receives '+App.money(amt)+' every '+App.payPer(g)+' · '+mem.length+'/'+g.max_members+' joined'+(g.status==='active'?' · period '+cur+' of '+g.max_members:'')+'</p></div><span class="px-2.5 py-1 rounded-full font-label-sm text-label-sm font-semibold '+badge[1]+'">'+badge[0]+'</span></div>'+
         '<button data-tg="'+g.id+'" class="press mt-3 px-3.5 py-2 rounded-full bg-surface-container-low text-primary font-label-md text-label-md flex items-center gap-1" type="button"><span class="material-symbols-outlined text-[18px]">'+(expanded?'expand_less':'expand_more')+'</span>'+(expanded?'Hide payout list':'Show payout list ('+mem.length+' members)')+'</button>'+
         (expanded?'<p class="font-body-sm text-body-sm text-on-surface-variant mt-3 mb-2">Members in the order of the number they picked:</p><div class="flex flex-col gap-2">'+rows+'</div>':'')+'</div>';
     }).join('');
