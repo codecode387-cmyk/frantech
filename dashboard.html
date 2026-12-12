@@ -3,9 +3,9 @@
 <meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0, viewport-fit=cover" name="viewport"/>
 <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet"/>
-<script src="https://cdn.tailwindcss.com/3.4.17"></script><script src="theme.js"></script>
+<script src="https://cdn.tailwindcss.com/3.4.17"></script><script src="theme.js"></script><script src="green.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js"></script><script src="app.js"></script><script src="push.js"></script>
+<script src="config.js"></script><script src="app.js"></script><script src="freq.js"></script><script src="push.js"></script>
 <style>html,body{max-width:100%;overflow-x:hidden}#nudges:empty{display:none}#ntf{position:fixed;left:10px;right:10px;top:calc(8px + env(safe-area-inset-top,0px));z-index:200;display:flex;flex-direction:column;gap:8px;pointer-events:none}#ntf .n{pointer-events:auto;background:#fff;color:#0A0F0C;border-radius:16px;padding:12px 14px;box-shadow:0 14px 34px rgba(0,0,0,.35);border-left:5px solid #0B8F45;animation:nin .35s cubic-bezier(.2,.8,.2,1) both}@keyframes nin{from{opacity:0;transform:translateY(-20px)}}#ntf .n b{display:block;font-size:15px}#ntf .n p{margin:2px 0 8px;font-size:13px;color:#3b443f;word-break:break-word}#ntf .n button{height:36px;padding:0 16px;border:0;border-radius:999px;background:#0B8F45;color:#fff;font-weight:700;font-size:13px}</style>
 </head>
 <body class="invisible bg-surface font-body-md text-on-surface antialiased min-h-screen">
@@ -68,55 +68,66 @@
   const nz=$('nudges');
   if(k==='none'||k==='rejected')nz.innerHTML+='<a href="kyc.html" class="rise press flex items-center gap-3 rounded-xl bg-surface-container-low p-3.5" style="--i:1"><div class="w-10 h-10 rounded-full bg-primary-fixed text-primary flex items-center justify-center pulse-ring"><span class="material-symbols-outlined text-[22px]">verified_user</span></div><div class="flex-1"><p class="font-label-lg text-label-lg">'+(k==='rejected'?'Verify your identity again':'Verify your identity')+'</p><p class="font-body-sm text-body-sm text-on-surface-variant">'+(k==='rejected'?'Your last attempt was not approved. Tap to try again.':'Required before you can join any group.')+'</p></div><span class="material-symbols-outlined text-outline">chevron_right</span></a>';
   if(k==='pending')nz.innerHTML+='<a href="kyc.html" class="rise press flex items-center gap-3 rounded-xl bg-primary-fixed/60 p-3.5" style="--i:1"><div class="w-10 h-10 rounded-full bg-primary-fixed text-primary flex items-center justify-center"><span class="material-symbols-outlined text-[22px]">hourglass_top</span></div><div class="flex-1"><p class="font-label-lg text-label-lg">Verification in progress</p><p class="font-body-sm text-body-sm text-on-surface-variant">An admin is reviewing your ID. We will notify you.</p></div><span class="material-symbols-outlined text-outline">chevron_right</span></a>';
-  if(await bio.supported()&&!bio.enabledFor(user.id)&&!localStorage.getItem('frantech_bio_dismissed')){
-    const d=document.createElement('div');d.className='rise flex items-center gap-3 rounded-xl bg-surface-container-lowest p-3.5 shadow-sm';d.style.setProperty('--i',1);
-    d.innerHTML='<span class="material-symbols-outlined text-primary text-[26px]">fingerprint</span><div class="flex-1"><p class="font-label-lg text-label-lg">Log in faster</p><p class="font-body-sm text-body-sm text-on-surface-variant">Use Face ID or your fingerprint.</p></div><button id="bOn" class="press px-3 py-1.5 rounded-full bg-primary text-on-primary font-label-md text-label-md" type="button">Turn on</button><button id="bNo" aria-label="Dismiss" class="text-outline" type="button"><span class="material-symbols-outlined text-[20px]">close</span></button>';
-    nz.appendChild(d);
-    $('bNo').onclick=()=>{localStorage.setItem('frantech_bio_dismissed','1');d.remove()};
-    $('bOn').onclick=async()=>{try{await bio.enable(user);sessionStorage.setItem('frantech_unlocked','1');d.remove();App.toast('Face ID / fingerprint is on.')}catch(e){App.toast('Could not turn it on on this device.',false)}};
-  }
 
+  /* Face ID / fingerprint card: runs in the background and can never block the page (it used to hang the groups on some phones) */
+  try{
+    Promise.race([Promise.resolve().then(()=>bio.supported()),new Promise(r=>setTimeout(()=>r(false),2000))]).then(ok=>{
+      if(!(ok&&!bio.enabledFor(user.id)&&!localStorage.getItem('frantech_bio_dismissed')))return;
+      const d=document.createElement('div');d.className='rise flex items-center gap-3 rounded-xl bg-surface-container-lowest p-3.5 shadow-sm';d.style.setProperty('--i',1);
+      d.innerHTML='<span class="material-symbols-outlined text-primary text-[26px]">fingerprint</span><div class="flex-1"><p class="font-label-lg text-label-lg">Log in faster</p><p class="font-body-sm text-body-sm text-on-surface-variant">Use Face ID or your fingerprint.</p></div><button id="bOn" class="press px-3 py-1.5 rounded-full bg-primary text-on-primary font-label-md text-label-md" type="button">Turn on</button><button id="bNo" aria-label="Dismiss" class="text-outline" type="button"><span class="material-symbols-outlined text-[20px]">close</span></button>';
+      nz.appendChild(d);
+      $('bNo').onclick=()=>{localStorage.setItem('frantech_bio_dismissed','1');d.remove()};
+      $('bOn').onclick=async()=>{try{await bio.enable(user);sessionStorage.setItem('frantech_unlocked','1');d.remove();App.toast('Face ID / fingerprint is on.')}catch(e){App.toast('Could not turn it on on this device.',false)}};
+    }).catch(()=>{});
+  }catch(e){}
+
+  /* ---- groups ---- */
+  const T=(p,ms=15000)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error('Slow connection. Please retry.')),ms))]);
+  const fail=e=>{console.error(e);$('mine').innerHTML='<div class="rounded-xl bg-error-container text-on-error-container p-4 font-body-sm text-body-sm">Could not load your groups: '+App.esc((e&&e.message)||String(e))+'<br><button class="underline font-semibold mt-2" type="button" onclick="location.reload()">Retry</button></div>'};
   $('mine').innerHTML='<div class="shimmer h-24 rounded-2xl"></div><div class="shimmer h-24 rounded-2xl"></div>';
-  const [o,c,gi]=await Promise.all([sb.rpc('groups_overview'),sb.from('contributions').select('group_id,period,amount,status,note').eq('user_id',user.id),sb.rpc('groups_info')]);
-  if(o.error){$('mine').innerHTML='<div class="rounded-xl bg-error-container text-on-error-container p-4 font-body-sm text-body-sm">Could not load your groups. Run admin-setup.sql in Supabase first.</div>';return}
-  const mine=(o.data||[]).filter(g=>g.joined&&g.status!=='completed'),contribs=c.data||[];
-  amount=contribs.filter(x=>x.status==='confirmed').reduce((s,x)=>s+Number(x.amount),0);
-  App.count($('amt'),amount,App.money);$('ag').textContent='Active Groups: '+mine.length;
+  try{
+    const [o,c,gi]=await T(Promise.all([sb.rpc('groups_overview'),sb.from('contributions').select('group_id,period,amount,status,note').eq('user_id',user.id),sb.rpc('groups_info')]));
+    if(o.error){fail(o.error);return}
+    const mine=(o.data||[]).filter(g=>g.joined&&g.status!=='completed'),contribs=c.data||[];
+    amount=contribs.filter(x=>x.status==='confirmed').reduce((s,x)=>s+Number(x.amount),0);
+    App.count($('amt'),amount,App.money);$('ag').textContent='Active Groups: '+mine.length;
 
-  const info={};(gi.data||[]).forEach(x=>info[x.id]=x);
-  const open=(o.data||[]).filter(g=>g.status==='open'&&!g.joined&&g.member_count<g.max_members);
-  if(open.length){
-    $('openSec').classList.remove('hidden');$('openSec').classList.add('flex');
-    $('opens').innerHTML=open.slice(0,3).map((g,i)=>{const left=g.max_members-g.member_count,d=(info[g.id]||{}).description,pa=(info[g.id]||{}).payout_amount;
-      return '<a href="groups.html" class="rise press block w-full rounded-2xl bg-surface-container-lowest p-4 shadow-[0_4px_18px_-2px_rgba(15,23,42,0.05)]" style="--i:'+(5+i)+'"><div class="flex items-start justify-between gap-2"><div class="min-w-0"><div class="flex items-center gap-2"><h3 class="font-headline-sm text-headline-sm truncate">'+App.esc(g.title)+'</h3><span class="shrink-0 px-2 py-0.5 rounded-full bg-secondary-fixed/40 text-secondary font-label-sm text-label-sm font-semibold">New</span></div><p class="font-body-sm text-body-sm text-on-surface-variant">'+App.money(g.contribution_amount)+' every '+App.per(g)+' · paid out every '+App.payPer(g)+' · '+g.max_members+' members · You receive <strong class="text-on-surface">'+App.money(App.pot({payout_amount:pa,contribution_amount:g.contribution_amount,max_members:g.max_members}))+'</strong></p></div></div>'+(d?'<p class="font-body-sm text-body-sm text-on-surface-variant mt-1.5 line-clamp-2">'+App.esc(d)+'</p>':'')+'<div class="mt-3 flex items-center justify-between"><span class="font-label-md text-label-md '+(left<=2?'text-error':'text-on-surface-variant')+'">'+(left<=2?'Only '+left+' number'+(left>1?'s':'')+' left':g.member_count+' / '+g.max_members+' joined')+'</span><span class="px-3.5 py-1.5 rounded-full bg-primary text-on-primary font-label-md text-label-md flex items-center gap-1">Join<span class="material-symbols-outlined text-[15px]">arrow_forward</span></span></div></a>'}).join('');
-  }
-
-  const info2=g=>{
-    if(g.status==='open')return {c:'bg-surface-container-high text-on-surface-variant',ic:'hourglass_empty',t:'Waiting for members ('+g.member_count+'/'+g.max_members+')'};
-    const cur=App.cur(g);
-    if(cur===0)return {c:'bg-primary-fixed text-primary',ic:'event',t:'Starts '+App.fmtDate(new Date(g.start_date+'T00:00:00'))};
-    const x=contribs.find(y=>y.group_id===g.id&&y.period===cur);
-    if(x&&x.status==='confirmed'){
-      const nx=cur<g.max_members?App.due(g,cur+1):null;
-      return {c:'bg-secondary-fixed text-on-secondary-fixed',ic:'check_circle',t:'Paid for period '+cur+(nx?' · next '+App.fmtDate(nx):''),paid:true};
+    const info={};(gi.data||[]).forEach(x=>info[x.id]=x);
+    const turnAmt=g=>Number(g.contribution_amount)*(App.perTurn?App.perTurn(g):1);
+    const open=(o.data||[]).filter(g=>g.status==='open'&&!g.joined&&g.member_count<g.max_members);
+    if(open.length){
+      $('openSec').classList.remove('hidden');$('openSec').classList.add('flex');
+      $('opens').innerHTML=open.slice(0,3).map((g,i)=>{const left=g.max_members-g.member_count,d=(info[g.id]||{}).description,pa=(info[g.id]||{}).payout_amount;
+        return '<a href="groups.html" class="rise press block w-full rounded-2xl bg-surface-container-lowest p-4 shadow-[0_4px_18px_-2px_rgba(15,23,42,0.05)]" style="--i:'+(5+i)+'"><div class="flex items-start justify-between gap-2"><div class="min-w-0"><div class="flex items-center gap-2"><h3 class="font-headline-sm text-headline-sm truncate">'+App.esc(g.title)+'</h3><span class="shrink-0 px-2 py-0.5 rounded-full bg-secondary-fixed/40 text-secondary font-label-sm text-label-sm font-semibold">New</span></div><p class="font-body-sm text-body-sm text-on-surface-variant">'+App.money(g.contribution_amount)+' every '+App.per(g)+' · paid out every '+App.payPer(g)+' · '+g.max_members+' members · You receive <strong class="text-on-surface">'+App.money(App.pot({payout_amount:pa,contribution_amount:g.contribution_amount,max_members:g.max_members,id:g.id}))+'</strong></p></div></div>'+(d?'<p class="font-body-sm text-body-sm text-on-surface-variant mt-1.5 line-clamp-2">'+App.esc(d)+'</p>':'')+'<div class="mt-3 flex items-center justify-between"><span class="font-label-md text-label-md '+(left<=2?'text-error':'text-on-surface-variant')+'">'+(left<=2?'Only '+left+' number'+(left>1?'s':'')+' left':g.member_count+' / '+g.max_members+' joined')+'</span><span class="px-3.5 py-1.5 rounded-full bg-primary text-on-primary font-label-md text-label-md flex items-center gap-1">Join<span class="material-symbols-outlined text-[15px]">arrow_forward</span></span></div></a>'}).join('');
     }
-    if(x&&x.status==='submitted')return {c:'bg-primary-fixed text-primary',ic:'hourglass_top',t:'Checking payment…'};
-    if(x&&x.status==='rejected')return {c:'bg-error-container text-on-error-container',ic:'error',t:'Receipt rejected. Upload again',alert:true};
-    const d=App.daysTo(App.due(g,cur));
-    return {c:'bg-error-container text-on-error-container',ic:'schedule',t:d===0?'Payment due today':'Overdue by '+Math.abs(d)+' day'+(Math.abs(d)>1?'s':''),alert:true};
-  };
-  const first=mine.map(g=>({g,i:info2(g)})).find(x=>x.i.alert);
-  if(first)nz.insertAdjacentHTML('afterbegin','<a href="group.html?id='+first.g.id+'" class="rise press flex items-center gap-3 rounded-xl bg-error-container text-on-error-container p-3.5" style="--i:1"><span class="material-symbols-outlined text-[26px]">notification_important</span><div class="flex-1"><p class="font-label-lg text-label-lg">'+App.esc(first.i.t)+'</p><p class="font-body-sm text-body-sm">'+App.esc(first.g.title)+' · '+App.money(first.g.contribution_amount)+'. Tap to pay and upload your receipt.</p></div><span class="material-symbols-outlined">chevron_right</span></a>');
 
-  $('mine').innerHTML=mine.length?mine.map((g,i)=>{const s=info2(g),cur=App.cur(g);
-    return '<a href="group.html?id='+g.id+'" class="rise press block w-full rounded-2xl bg-surface-container-lowest p-4 shadow-[0_4px_18px_-2px_rgba(15,23,42,0.05)]" style="--i:'+(5+Math.min(i,4))+'"><div class="flex items-start justify-between gap-2"><div class="min-w-0"><h3 class="font-headline-sm text-headline-sm truncate">'+App.esc(g.title)+'</h3><p class="font-body-sm text-body-sm text-on-surface-variant">'+App.money(g.contribution_amount)+' per '+App.per(g)+' · Your number <strong class="text-on-surface">'+g.my_slot+'</strong>'+(cur===g.my_slot?' · <span class="text-primary font-semibold">your turn</span>':'')+'</p></div><span class="material-symbols-outlined text-outline">chevron_right</span></div><div class="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full font-label-md text-label-md '+s.c+'"><span class="material-symbols-outlined text-[16px]">'+s.ic+'</span>'+App.esc(s.t)+'</div></a>'}).join(''):'<div class="rise flex flex-col items-center text-center py-6 px-4 bg-surface-container-lowest rounded-2xl"><div class="w-14 h-14 rounded-full bg-surface-container flex items-center justify-center text-outline mb-3"><span class="material-symbols-outlined text-[28px]">savings</span></div><h4 class="font-headline-sm text-headline-sm">You have not joined a group yet</h4><p class="font-body-sm text-body-sm text-on-surface-variant max-w-xs mt-1">Pick a group, choose your number and start saving.</p><a href="groups.html" class="press mt-4 px-5 py-2.5 rounded-full bg-primary text-on-primary font-label-md text-label-md">Browse groups</a></div>';
+    const info2=g=>{
+      if(g.status==='open')return {c:'bg-surface-container-high text-on-surface-variant',ic:'hourglass_empty',t:'Waiting for members ('+g.member_count+'/'+g.max_members+')'};
+      const cur=App.cur(g);
+      if(cur===0)return {c:'bg-primary-fixed text-primary',ic:'event',t:'Starts '+App.fmtDate(new Date(g.start_date+'T00:00:00'))};
+      const x=contribs.find(y=>y.group_id===g.id&&y.period===cur);
+      if(x&&x.status==='confirmed'){
+        const nx=cur<g.max_members?App.due(g,cur+1):null;
+        return {c:'bg-secondary-fixed text-on-secondary-fixed',ic:'check_circle',t:'Paid for period '+cur+(nx?' · next '+App.fmtDate(nx):''),paid:true};
+      }
+      if(x&&x.status==='submitted')return {c:'bg-primary-fixed text-primary',ic:'hourglass_top',t:'Checking payment…'};
+      if(x&&x.status==='rejected')return {c:'bg-error-container text-on-error-container',ic:'error',t:'Receipt rejected. Upload again',alert:true};
+      const d=App.daysTo(App.due(g,cur));
+      return {c:'bg-error-container text-on-error-container',ic:'schedule',t:d===0?'Payment due today':'Overdue by '+Math.abs(d)+' day'+(Math.abs(d)>1?'s':''),alert:true};
+    };
+    const first=mine.map(g=>({g,i:info2(g)})).find(x=>x.i.alert);
+    if(first)nz.insertAdjacentHTML('afterbegin','<a href="group.html?id='+first.g.id+'" class="rise press flex items-center gap-3 rounded-xl bg-error-container text-on-error-container p-3.5" style="--i:1"><span class="material-symbols-outlined text-[26px]">notification_important</span><div class="flex-1"><p class="font-label-lg text-label-lg">'+App.esc(first.i.t)+'</p><p class="font-body-sm text-body-sm">'+App.esc(first.g.title)+' · '+App.money(turnAmt(first.g))+'. Tap to pay and upload your receipt.</p></div><span class="material-symbols-outlined">chevron_right</span></a>');
+
+    $('mine').innerHTML=mine.length?mine.map((g,i)=>{const s=info2(g),cur=App.cur(g);
+      return '<a href="group.html?id='+g.id+'" class="rise press block w-full rounded-2xl bg-surface-container-lowest p-4 shadow-[0_4px_18px_-2px_rgba(15,23,42,0.05)]" style="--i:'+(5+Math.min(i,4))+'"><div class="flex items-start justify-between gap-2"><div class="min-w-0"><h3 class="font-headline-sm text-headline-sm truncate">'+App.esc(g.title)+'</h3><p class="font-body-sm text-body-sm text-on-surface-variant">'+App.money(g.contribution_amount)+' every '+App.per(g)+' · Your number <strong class="text-on-surface">'+g.my_slot+'</strong>'+(cur===g.my_slot?' · <span class="text-primary font-semibold">your turn</span>':'')+'</p></div><span class="material-symbols-outlined text-outline">chevron_right</span></div><div class="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full font-label-md text-label-md '+s.c+'"><span class="material-symbols-outlined text-[16px]">'+s.ic+'</span>'+App.esc(s.t)+'</div></a>'}).join(''):'<div class="rise flex flex-col items-center text-center py-6 px-4 bg-surface-container-lowest rounded-2xl"><div class="w-14 h-14 rounded-full bg-surface-container flex items-center justify-center text-outline mb-3"><span class="material-symbols-outlined text-[28px]">savings</span></div><h4 class="font-headline-sm text-headline-sm">You have not joined a group yet</h4><p class="font-body-sm text-body-sm text-on-surface-variant max-w-xs mt-1">Pick a group, choose your number and start saving.</p><a href="groups.html" class="press mt-4 px-5 py-2.5 rounded-full bg-primary text-on-primary font-label-md text-label-md">Browse groups</a></div>';
+  }catch(e){fail(e)}
 })();
 </script>
 <div id="ntf" aria-live="assertive"></div>
 <script>
 /* Real-time alerts: double "bing", vibration, a banner that stays until the person taps "Got it", and a system notification when the app is in the background. */
 (function(){
-  let ctx=null,me=null;const q=[],seen={};
+  let ctx=null,me=null;const seen={};
   const unlock=()=>{try{ctx=ctx||new(window.AudioContext||window.webkitAudioContext)();if(ctx.state==='suspended')ctx.resume()}catch(e){}};
   ['click','touchstart','keydown'].forEach(e=>addEventListener(e,unlock,{passive:true}));
   function bing(){
@@ -127,6 +138,7 @@
       o.connect(g);g.connect(ctx.destination);o.start(n);o.stop(n+.45)});
   }
   const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const $n=()=>document.getElementById('ntf');
   function show(n){
     if(!n||(n.id&&seen[n.id]))return;if(n.id)seen[n.id]=1;
     const title=n.title||'Frantech Ajo',body=n.body||n.message||n.text||'You have a new update.';
@@ -140,7 +152,6 @@
       try{navigator.serviceWorker&&navigator.serviceWorker.ready?navigator.serviceWorker.ready.then(r=>r.showNotification(title,{body,icon:'icons/icon-192.png',vibrate:[200,100,200],tag:n.id||undefined})):new Notification(title,{body,icon:'icons/icon-192.png'})}catch(e){}
     }
   }
-  const $n=()=>document.getElementById('ntf');
   function prompt(){
     const box=document.getElementById('nudges');if(!box||(window.Notification&&Notification.permission==='granted'&&localStorage.getItem('frantech_snd')))return;
     const c=document.createElement('div');c.className='rise flex items-center gap-3 rounded-xl bg-surface-container-lowest p-3.5 shadow-sm';
