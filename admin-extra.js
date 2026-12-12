@@ -1,6 +1,5 @@
 /* admin-extra.js: phone-friendly menu + Users + Staff sections for admin.html
-   FIX: it no longer depends on window.sb / window.App, and it only hides the
-   original tabs AFTER the menu has been built, so the admin page can never be left without navigation. */
+   Staff: the owner creates a staff account with email + password. */
 (function(){
   const $=id=>document.getElementById(id);
   const esc=s=>App.esc(s==null?'':String(s));
@@ -26,7 +25,7 @@
   function go(k){
     cur=k;close();
     const native=document.querySelector('#tabs [data-t="'+(k==='users'||k==='staff'?'groups':k)+'"]');
-    if(native)native.click();          // runs the original admin screen (and stops chat polling)
+    if(native)native.click();
     if(k==='users')users();
     if(k==='staff')staff();
     paint();window.scrollTo(0,0);
@@ -47,7 +46,6 @@
     document.body.appendChild(drawer);
     $('fm-open').onclick=open;$('fm-x').onclick=close;drawer.onclick=e=>{if(e.target===drawer)close()};
     drawer.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));
-    // hide the old tab strip only now that the menu exists
     tabs.style.display='none';
     sb.rpc('fa_is_owner').then(r=>{owner=r.data===true;paint()},()=>{});
     paint();setInterval(paint,4000);
@@ -59,7 +57,7 @@
     if(ready){clearInterval(wait);try{mount()}catch(e){console.error('admin menu failed',e);const t=$('tabs');if(t)t.style.display=''}}
   },150);
 
-  // ---------------- Users (address, emergency contact, location) ----------------
+  // ---------------- Users ----------------
   async function users(){
     const body=$('body');
     body.innerHTML='<div class="shimmer h-24 rounded-xl"></div><div class="shimmer h-24 rounded-xl"></div>';
@@ -92,26 +90,61 @@
     $('uq').oninput=e=>list(e.target.value);list('');
   }
 
-  // ---------------- Staff ----------------
+  // ---------------- Staff (email + password) ----------------
   async function staff(){
     const body=$('body');
     body.innerHTML='<div class="shimmer h-24 rounded-xl"></div>';
     const o=await sb.rpc('fa_is_owner');
     owner=o.data===true||o.data==='true'||(Array.isArray(o.data)&&o.data[0]===true);
     if(cur!=='staff')return;
-    if(!owner){body.innerHTML='<div class="'+card+' text-center py-8"><span class="material-symbols-outlined text-outline text-[36px]">lock</span><p class="font-headline-sm text-headline-sm mt-2">Owner only</p><p class="font-body-sm text-body-sm text-on-surface-variant">Only the owner can invite or block staff.</p>'+(o.error?'<p class="font-body-sm text-body-sm text-error mt-2 px-4 break-words">Could not check owner: '+esc(o.error.message)+'<br>Run staff-and-details-setup.sql in Supabase.</p>':'')+'</div>';return}
+    if(!owner){body.innerHTML='<div class="'+card+' text-center py-8"><span class="material-symbols-outlined text-outline text-[36px]">lock</span><p class="font-headline-sm text-headline-sm mt-2">Owner only</p><p class="font-body-sm text-body-sm text-on-surface-variant">Only the owner can create or block staff.</p>'+(o.error?'<p class="font-body-sm text-body-sm text-error mt-2 px-4 break-words">Could not check owner: '+esc(o.error.message)+'<br>Run staff-and-details-setup.sql in Supabase.</p>':'')+'</div>';return}
     const {data,error}=await sb.rpc('admin_staff_list');
     if(cur!=='staff')return;
     if(error){body.innerHTML='<div class="rounded-xl bg-error-container text-on-error-container p-4 font-body-md text-body-md">'+esc(error.message)+'</div>';return}
     const chip={owner:'bg-primary-fixed text-primary',active:'bg-secondary-fixed text-on-secondary-fixed',blocked:'bg-error-container text-on-error-container',invited:'bg-surface-container-high text-on-surface-variant'};
-    body.innerHTML='<div class="'+card+' flex flex-col gap-3"><p class="font-label-lg text-label-lg">Invite a staff member</p><p class="font-body-sm text-body-sm text-on-surface-variant -mt-2">They get admin access when they sign up or log in with this email.</p><input id="se" type="email" '+inp+' placeholder="staff@email.com" autocomplete="off"/><button id="si" class="press h-12 rounded-full bg-primary-container text-on-primary font-label-lg text-label-lg" type="button">Send invite</button></div>'+
+    body.innerHTML='<div class="'+card+' flex flex-col gap-3"><p class="font-label-lg text-label-lg">Create a staff account</p><p class="font-body-sm text-body-sm text-on-surface-variant -mt-2">They log in with this email and password and get admin access. Give them the details yourself.</p>'+
+      '<input id="sn" '+inp+' placeholder="Full name" autocomplete="off"/>'+
+      '<input id="se" type="email" '+inp+' placeholder="staff@gmail.com" autocomplete="off"/>'+
+      '<input id="sp" type="text" '+inp+' placeholder="Password (min 8 characters)" autocomplete="new-password"/>'+
+      '<p id="sm" class="font-body-sm text-body-sm min-h-[16px] break-words"></p>'+
+      '<button id="si" class="press h-12 rounded-full bg-primary-container text-on-primary font-label-lg text-label-lg" type="button">Create staff account</button></div>'+
       (data||[]).map(s=>'<div class="'+card+' flex flex-wrap items-center gap-3"><div class="min-w-0 flex-1 basis-40"><p class="font-label-lg text-label-lg truncate">'+esc(s.full_name||s.email)+'</p><p class="font-body-sm text-body-sm text-on-surface-variant truncate">'+esc(s.email)+'</p></div><span class="px-2.5 py-1 rounded-full font-label-sm text-label-sm font-semibold '+(chip[s.status]||'')+'">'+esc(s.status)+'</span>'+
         (s.kind==='invite'?'<button data-cancel="'+esc(s.email)+'" class="press px-3 py-2 rounded-full bg-surface-container-low text-on-surface-variant font-label-md text-label-md" type="button">Cancel</button>':
          s.status==='owner'?'':'<button data-blk="'+s.user_id+':'+(s.status==='blocked'?0:1)+'" class="press px-3 py-2 rounded-full '+(s.status==='blocked'?'bg-primary-container text-on-primary':'bg-error-container text-on-error-container')+' font-label-md text-label-md" type="button">'+(s.status==='blocked'?'Unblock':'Block')+'</button>')+'</div>').join('');
+
     $('si').onclick=async()=>{
-      const e=$('se').value.trim();if(!e)return App.toast('Enter an email.',false);
-      const b=$('si');b.disabled=true;const r=await sb.rpc('admin_invite_staff',{p_email:e});b.disabled=false;
-      r.error?App.toast(r.error.message,false):(App.toast(r.data||'Invite saved.'),staff());
+      const n=$('sn').value.trim(),e=$('se').value.trim().toLowerCase(),p=$('sp').value,msg=$('sm'),b=$('si');
+      const say=(t,ok)=>{msg.className='font-body-sm text-body-sm min-h-[16px] break-words '+(ok?'text-secondary':'text-error');msg.textContent=t};
+      if(!/^\S+@\S+\.\S+$/.test(e))return say('Enter a valid email.');
+      if(p.length<8)return say('Password must be at least 8 characters.');
+      b.disabled=true;b.textContent='Creating…';say('');
+      try{
+        // 1) mark this email as staff (works even before the account exists)
+        const inv=await sb.rpc('admin_invite_staff',{p_email:e});
+        if(inv.error)throw inv.error;
+        // 2) create the login with a separate temporary client so the owner stays logged in
+        const lib=window.supabase;
+        const url=sb.supabaseUrl||(window.SUPABASE_URL||''),key=sb.supabaseKey||(window.SUPABASE_ANON_KEY||'');
+        const tmp=lib.createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:'tmp-staff-'+Date.now()}});
+        const r=await tmp.auth.signUp({email:e,password:p,options:{data:{full_name:n||e.split('@')[0]}}});
+        let existed=false;
+        if(r.error){
+          if(/already|registered/i.test(r.error.message))existed=true;else throw r.error;
+        }else if(r.data&&r.data.user&&Array.isArray(r.data.user.identities)&&r.data.user.identities.length===0){existed=true}
+        // 3) give admin access straight away
+        let res='pending';
+        for(let i=0;i<3&&res!=='ok';i++){
+          await new Promise(x=>setTimeout(x,700));
+          const m=await sb.rpc('admin_make_staff',{p_email:e,p_name:n||null});
+          if(m.error){if(/function .*admin_make_staff/i.test(m.error.message))throw new Error('Run frequency-and-staff.sql in Supabase first.');throw m.error}
+          res=m.data;
+        }
+        if(existed)say('That email already had an account, so its password was NOT changed. It now has admin access.',true);
+        else if(r.data&&r.data.session===null&&!existed)say('Account created, but Supabase wants the email confirmed first. Turn off "Confirm email" in Supabase > Authentication > Providers > Email, then try again with a new email.',false);
+        else say('Staff account created. Give them the email and password.',true);
+        App.toast(existed?'Admin access given.':'Staff account created.');
+        setTimeout(()=>{if(cur==='staff')staff()},1800);
+      }catch(err){say(err.message||'Could not create staff.');b.disabled=false;b.textContent='Create staff account'}
     };
     body.querySelectorAll('[data-blk]').forEach(b=>b.onclick=async()=>{
       const [id,f]=b.dataset.blk.split(':'),blk=f==='1';
