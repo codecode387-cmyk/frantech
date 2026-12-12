@@ -13,7 +13,7 @@ html,body{margin:0;min-height:100%}body{min-height:100dvh}::-webkit-scrollbar{di
 .ck-tick{stroke-dasharray:48;stroke-dashoffset:48;animation:draw .4s .55s ease forwards}
 @keyframes draw{to{stroke-dashoffset:0}}
 .pop{animation:pop .5s cubic-bezier(.3,1.6,.5,1) both}@keyframes pop{from{opacity:0;transform:scale(.5)}}
-.pulse-ring{animation:ring 1.8s ease-out infinite}@keyframes ring{0%{box-shadow:0 0 0 0 rgba(0,82,255,.35)}100%{box-shadow:0 0 0 18px rgba(0,82,255,0)}}
+.pulse-ring{animation:ring 1.8s ease-out infinite}@keyframes ring{0%{box-shadow:0 0 0 0 rgba(11,143,69,.35)}100%{box-shadow:0 0 0 18px rgba(11,143,69,0)}}
 .wave{display:inline-block;transform-origin:70% 70%;animation:wave 1.8s ease-in-out .6s 2}
 @keyframes wave{0%,60%,100%{transform:none}10%,30%{transform:rotate(16deg)}20%,40%{transform:rotate(-10deg)}50%{transform:rotate(10deg)}}
 .sheet{animation:sup .32s cubic-bezier(.2,.8,.2,1)}@keyframes sup{from{transform:translateY(100%)}}
@@ -34,16 +34,39 @@ const App={
   esc:s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),
   money:n=>'₦'+Number(n||0).toLocaleString('en-NG'),
   initials(n){return (n||'?').trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('').toUpperCase()},
-  per:g=>g.frequency==='weekly'?'week':'month',
+
+  // ---- custom schedule: "members pay every X" and "a member is paid every Y" ----
+  sched:{},
+  async loadSched(){
+    try{const r=await sb.rpc('groups_schedule');if(!r.error&&r.data)r.data.forEach(x=>{this.sched[x.id]=x})}catch(e){console.warn('schedule not loaded',e)}
+  },
+  // falls back to the old weekly/monthly setting when a group has no custom schedule yet
+  sc(g){
+    const s=g&&this.sched[g.id];if(s)return s;
+    const u=g&&g.frequency==='weekly'?'week':'month';
+    return {pay_every:1,pay_unit:u,payout_every:1,payout_unit:u};
+  },
+  txt:(e,u)=>e===1?u:e+' '+u+'s',
+  per(g){const s=this.sc(g);return this.txt(s.pay_every,s.pay_unit)},          // "week", "2 weeks", "day"...
+  payPer(g){const s=this.sc(g);return this.txt(s.payout_every,s.payout_unit)}, // how often one member is paid out
+  unitDays:{day:1,week:7,month:30},
+  // how many member payments fit in one payout turn (members upload ONE receipt per turn)
+  perTurn(g){const s=this.sc(g);return Math.max(1,Math.round(s.payout_every*this.unitDays[s.payout_unit]/(s.pay_every*this.unitDays[s.pay_unit])))},
+  addInterval(d,e,u,k){
+    const n=e*k;
+    if(u==='day'){const x=new Date(d);x.setDate(x.getDate()+n);return x}
+    if(u==='week'){const x=new Date(d);x.setDate(x.getDate()+7*n);return x}
+    const day=d.getDate(),r=new Date(d.getFullYear(),d.getMonth()+n,1),last=new Date(r.getFullYear(),r.getMonth()+1,0).getDate();r.setDate(Math.min(day,last));return r;
+  },
+
   // what a member receives on their turn (admin sets it; falls back to contribution x members)
   pot:g=>{const p=Number(g.payout_amount);return p>0?p:Number(g.contribution_amount)*Number(g.max_members)},
   // ---- profile photo ----
   avatarUrl(path){return path?sb.storage.from('avatars').getPublicUrl(path).data.publicUrl:''},
   avatarHTML(p){return p&&p.avatar_path?'<img alt="" class="w-full h-full object-cover" src="'+this.esc(this.avatarUrl(p.avatar_path))+'"/>':this.esc(this.initials(p&&p.full_name))},
-  // ---- schedule maths (Nigeria time). Mirrors the SQL functions. ----
+  // ---- schedule maths (Nigeria time) ----
   today(){return new Date(new Date().toLocaleDateString('en-CA',{timeZone:'Africa/Lagos'})+'T00:00:00')},
-  due(g,k){const d=new Date(g.start_date+'T00:00:00');if(g.frequency==='weekly'){d.setDate(d.getDate()+7*(k-1));return d}
-    const day=d.getDate(),r=new Date(d.getFullYear(),d.getMonth()+(k-1),1),last=new Date(r.getFullYear(),r.getMonth()+1,0).getDate();r.setDate(Math.min(day,last));return r},
+  due(g,k){const s=this.sc(g);return this.addInterval(new Date(g.start_date+'T00:00:00'),s.payout_every,s.payout_unit,k-1)},
   cur(g){if(!g.start_date||g.status==='open')return 0;const t=this.today();let c=0;for(let k=1;k<=g.max_members;k++){if(this.due(g,k)<=t)c=k;else break}return c},
   fmtDate:d=>d.toLocaleDateString('en-NG',{day:'numeric',month:'short',year:'numeric'}),
   daysTo(d){return Math.round((d-this.today())/86400000)},
@@ -193,6 +216,8 @@ const App={
     const md=u.user_metadata||{};
     this.profile=Object.assign({full_name:md.full_name||'Member',phone:md.phone||'',email:u.email,kyc_status:'none',is_admin:false,avatar_path:null,notif_prefs:{}},p||{});
     if(!this.profile.notif_prefs)this.profile.notif_prefs={};
+    // load every group's custom pay / payout schedule (max 6 seconds so a slow network can never freeze a page)
+    await Promise.race([this.loadSched(),new Promise(r=>setTimeout(r,6000))]);
     const name=this.profile.full_name;
     const h=document.getElementById('hdr');
     h.className='fixed top-0 w-full z-40 bg-surface/85 backdrop-blur-xl pt-safe shadow-[0_4px_20px_-2px_rgba(15,23,42,0.05)]';
@@ -203,11 +228,11 @@ const App={
     const plus=adm?['admin.html','admin_panel_settings','Admin',false]:verified?['groups.html','add','Groups',false]:['kyc.html','verified_user','Verify identity',true];
     const n=document.getElementById('nav');
     n.className='fixed bottom-0 w-full z-40 pb-safe pointer-events-none';
-    n.innerHTML='<div class="max-w-md mx-auto px-margin pb-space-sm pointer-events-auto"><div class="h-16 rounded-full bg-surface-container-lowest/95 backdrop-blur-xl shadow-[0_10px_25px_-4px_rgba(0,82,255,0.18)] flex items-center justify-around px-space-sm">'+it('home','dashboard.html','home','Home')+it('groups','groups.html','group','Groups')+'<div class="relative flex items-center justify-center"><a href="'+plus[0]+'" aria-label="'+plus[2]+'" class="-top-5 absolute w-14 h-14 rounded-full bg-primary-container text-on-primary flex items-center justify-center shadow-[0_10px_25px_-4px_rgba(0,82,255,0.4)] hover:bg-primary press '+(plus[3]?'pulse-ring':'')+'"><span class="material-symbols-outlined text-[30px]">'+plus[1]+'</span></a></div>'+it('wallet','wallet.html','account_balance_wallet','Wallet')+it('profile','profile.html','person','Profile')+'</div></div>';
+    n.innerHTML='<div class="max-w-md mx-auto px-margin pb-space-sm pointer-events-auto"><div class="h-16 rounded-full bg-surface-container-lowest/95 backdrop-blur-xl shadow-[0_10px_25px_-4px_rgba(11,143,69,0.18)] flex items-center justify-around px-space-sm">'+it('home','dashboard.html','home','Home')+it('groups','groups.html','group','Groups')+'<div class="relative flex items-center justify-center"><a href="'+plus[0]+'" aria-label="'+plus[2]+'" class="-top-5 absolute w-14 h-14 rounded-full bg-primary-container text-on-primary flex items-center justify-center shadow-[0_10px_25px_-4px_rgba(11,143,69,0.4)] hover:bg-primary press '+(plus[3]?'pulse-ring':'')+'"><span class="material-symbols-outlined text-[30px]">'+plus[1]+'</span></a></div>'+it('wallet','wallet.html','account_balance_wallet','Wallet')+it('profile','profile.html','person','Profile')+'</div></div>';
     // Floating support button
     if(!document.getElementById('supBtn')){
       const b=document.createElement('button');b.id='supBtn';b.type='button';b.setAttribute('aria-label','Chat with support');
-      b.className='press fixed right-4 z-30 w-12 h-12 rounded-full bg-surface-container-lowest text-primary shadow-[0_8px_24px_-4px_rgba(0,82,255,0.35)] flex items-center justify-center';
+      b.className='press fixed right-4 z-30 w-12 h-12 rounded-full bg-surface-container-lowest text-primary shadow-[0_8px_24px_-4px_rgba(11,143,69,0.35)] flex items-center justify-center';
       b.style.bottom='calc(92px + env(safe-area-inset-bottom,0px))';
       b.innerHTML='<span class="material-symbols-outlined text-[26px]">support_agent</span>';
       b.onclick=()=>this.openSupport();document.body.appendChild(b);
@@ -219,3 +244,5 @@ const App={
     return {user:u,profile:this.profile,session};
   }
 };
+/* so admin.html can refresh schedules after posting a group */
+window.Sched={load:()=>App.loadSched()};
