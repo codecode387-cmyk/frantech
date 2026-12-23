@@ -1,6 +1,6 @@
-/* Frantech Ajo service worker. Keeps the app installable and shows a friendly page when offline.
+/* Frantech Ajo service worker: install + offline page + phone notifications.
    It never touches /api or Supabase requests, so payments and data are always live. */
-const V = 'frantech-v1';
+const V = 'frantech-v2';
 const SHELL = ['/', '/offline.html', '/logo.png', '/icons/icon-192.png', '/manifest.webmanifest'];
 const CDN = ['cdn.tailwindcss.com', 'cdn.jsdelivr.net', 'fonts.googleapis.com', 'fonts.gstatic.com'];
 
@@ -14,8 +14,6 @@ self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-
-  // Your own files: network first (so updates show straight away), cached copy when offline
   if (url.origin === location.origin) {
     if (url.pathname.startsWith('/api/')) return;
     e.respondWith(
@@ -26,8 +24,6 @@ self.addEventListener('fetch', e => {
     );
     return;
   }
-
-  // Tailwind, fonts, Supabase library: serve cached copy fast, refresh in background
   if (CDN.includes(url.hostname)) {
     e.respondWith(
       caches.match(req).then(hit => {
@@ -39,5 +35,30 @@ self.addEventListener('fetch', e => {
       })
     );
   }
-  // everything else (Supabase API, Nominatim, etc.) goes straight to the network
+});
+
+// A push arrives (app closed or phone locked): show it
+self.addEventListener('push', e => {
+  let d = {};
+  try { d = e.data.json(); } catch (_) {}
+  e.waitUntil(self.registration.showNotification(d.title || 'Frantech Ajo', {
+    body: d.body || 'You have a new update.',
+    icon: '/icons/icon-192.png',
+    vibrate: [200, 100, 200],
+    tag: d.id || 'frantech',
+    renotify: true,
+    requireInteraction: true,
+    data: { link: d.link || '/' }
+  }));
+});
+
+// Tapping it opens the right page
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  let url = new URL(e.notification.data.link, self.location.origin);
+  if (url.origin !== self.location.origin) url = new URL('/', self.location.origin);
+  e.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
+    const w = list[0];
+    return w ? w.focus().then(() => w.navigate(url.href)).catch(() => clients.openWindow(url.href)) : clients.openWindow(url.href);
+  }));
 });
