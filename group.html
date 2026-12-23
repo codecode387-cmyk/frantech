@@ -107,4 +107,81 @@
   };
   load();
 })();
+</script>
+<script>
+  /* pay.js: "Pay & send proof" box on group.html */
+(function(){
+  const gid=new URLSearchParams(location.search).get('id');
+  const $=id=>document.getElementById(id);
+  const st=document.createElement('style');st.textContent='#view [data-up]{display:none!important}';document.head.appendChild(st);
+
+  // Shrink photos so uploads are quick on mobile data
+  const shrink=f=>new Promise(res=>{
+    if(!f.type.startsWith('image/'))return res(f);
+    const img=new Image(),u=URL.createObjectURL(f);
+    img.onload=()=>{const s=Math.min(1,1600/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=img.width*s;c.height=img.height*s;c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>res(b?new File([b],'receipt.jpg',{type:'image/jpeg'}):f),'image/jpeg',.82)};
+    img.onerror=()=>res(f);img.src=u});
+
+  async function box(){
+    const {data:s}=await sb.auth.getSession(),user=s.session&&s.session.user;if(!user)return;
+    const get=()=>sb.from('contributions').select('*').eq('group_id',gid).eq('user_id',user.id);
+    const [o,c,me]=await Promise.all([sb.rpc('groups_overview'),get(),
+      sb.from('group_members').select('*').eq('group_id',gid).eq('user_id',user.id).maybeSingle()]);
+    const g=(o.data||[]).find(x=>x.id===gid);if(!g||!me.data)return;
+    const mine=c.data||[],cur=g.status==='active'?Math.min(App.cur(g),g.max_members):0;
+    let due=0,row;
+    for(let k=1;k<=cur;k++){const r=mine.find(x=>x.period===k);if(!r||r.status==='rejected'){due=k;row=r;break}}
+    const waiting=mine.filter(x=>x.status==='submitted'),done=mine.filter(x=>x.status==='confirmed').sort((a,b)=>b.period-a.period)[0];
+    const note=(cls,t)=>'<p class="rounded-xl p-3 font-label-lg text-label-lg '+cls+'">'+t+'</p>';
+    let h='<h2 class="font-headline-sm text-headline-sm">Pay and send proof</h2>';
+    if(waiting.length)h+=note('bg-primary-fixed text-primary','⏳ Period '+waiting.map(x=>x.period).join(', ')+': submitted, waiting for approval');
+    if(done)h+=note('bg-secondary-fixed text-on-secondary-fixed','✅ Payment verified for period '+done.period);
+    if(due){
+      const amt=Number(g.contribution_amount)*(App.perTurn?App.perTurn(g):1);
+      if(row)h+=note('bg-error-container text-on-error-container','Receipt rejected: '+App.esc(row.note||'please upload again'));
+      h+='<p class="font-body-md text-body-md">Period '+due+': pay <strong>'+App.money(amt)+'</strong> into the account shown on this page, then send your receipt.</p>'+
+        '<input id="pn" maxlength="100" placeholder="Your name (as on the payment)" class="w-full h-12 px-4 rounded-xl bg-surface-container-low text-on-surface"/>'+
+        '<label class="font-label-md text-label-md">Receipt (photo or PDF)<input id="pf" type="file" accept="image/*,application/pdf" class="block w-full mt-1"/></label>'+
+        '<p id="pe" class="font-body-sm text-body-sm text-error"></p>'+
+        '<button id="pb" type="button" class="h-12 rounded-full bg-primary-container text-on-primary font-label-lg text-label-lg flex items-center justify-center gap-2">I have paid</button>';
+    }else if(g.status==='open')h+='<p class="font-body-md text-body-md">You can send proof here once the admin starts the group.</p>';
+    else if(!waiting.length&&!done)h+='<p class="font-body-md text-body-md">No payment is due yet.</p>';
+
+    const el=document.createElement('section');el.id='paybox';
+    el.className='bg-surface-container-lowest rounded-xl p-space-md shadow-sm flex flex-col gap-3';el.innerHTML=h;
+    const anchor=($('cp')&&$('cp').closest('section'))||$('view').querySelector('section');
+    anchor.after(el);
+    if($('pn'))$('pn').value=me.data.full_name||'';
+
+    if($('pb'))$('pb').onclick=async()=>{
+      const name=$('pn').value.trim(),f0=$('pf').files[0],b=$('pb'),bad=t=>{$('pe').textContent=t};
+      if(name.length<2)return bad('Enter your name.');
+      if(!f0)return bad('Choose your receipt first.');
+      if(f0.size>15*1024*1024)return bad('That file is too large.');
+      bad('');b.disabled=true;b.innerHTML='<span class="material-symbols-outlined animate-spin">progress_activity</span>Sending…';
+      const fail=t=>{bad(t);b.disabled=false;b.textContent='I have paid'};
+      try{
+        const f=await shrink(f0),ext=f.type==='application/pdf'?'pdf':(f.type==='image/png'?'png':'jpg');
+        const path=user.id+'/'+gid+'/p'+due+'-'+Date.now()+'.'+ext;
+        const up=await sb.storage.from('receipts').upload(path,f,{contentType:f.type});
+        if(up.error)return fail('Upload failed: '+up.error.message);
+        const r=await sb.rpc('submit_receipt',{p_group:gid,p_period:due,p_path:path});
+        if(r.error)return fail(r.error.message);
+        const n=await sb.rpc('set_payer_name',{p_group:gid,p_period:due,p_name:name});
+        if(n.error)console.error(n.error);
+        App.toast('Submitted. Waiting for admin approval.');setTimeout(()=>location.reload(),900);
+      }catch(e){fail('Could not send. Check your connection and try again.')}
+    };
+
+    // Show "Payment verified" without the member having to refresh
+    if(waiting.length&&!due){
+      const t=setInterval(async()=>{const {data}=await get();
+        if(data&&waiting.some(w=>(data.find(x=>x.id===w.id)||{}).status!=='submitted')){clearInterval(t);location.reload()}},15000);
+    }
+  }
+  const wait=setInterval(()=>{
+    if(typeof sb==='undefined'||typeof App==='undefined'||!$('view')||!$('view').querySelector('section'))return;
+    clearInterval(wait);box().catch(e=>console.error('pay box failed',e));
+  },150);
+})();
 </script></body></html>
