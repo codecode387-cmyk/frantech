@@ -158,3 +158,105 @@
     });
   }
 })();
+/* admin-fix.js: visible group form, loading spinner, full group editing, payer name on receipts */
+(function(){
+  const $=id=>document.getElementById(id);
+  const st=document.createElement('style');
+  // The form used to vanish when the error "shake" replaced its entrance animation
+  st.textContent='#gf,#gf.rise,#gf.shake{opacity:1!important}[data-pe]{display:none}'+
+    '#fx-load{position:fixed;inset:0;z-index:300;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center}'+
+    '#fx-load i{width:52px;height:52px;border-radius:50%;border:5px solid rgba(255,255,255,.35);border-top-color:#fff;animation:fxs .8s linear infinite}@keyframes fxs{to{transform:rotate(360deg)}}';
+  document.head.appendChild(st);
+  const load=document.createElement('div');load.id='fx-load';load.innerHTML='<i role="status" aria-label="Loading"></i>';
+  document.body.appendChild(load);
+  let busy=0,posting=false;
+  const paint=()=>load.style.display=(busy>0||posting)?'flex':'none';
+  const spin=p=>{busy++;paint();return Promise.resolve(p).finally(()=>{busy--;paint()})};
+
+  const inp='class="w-full h-12 px-4 rounded-xl bg-surface-container-low text-on-surface outline-none focus:ring-2 focus:ring-primary-container disabled:opacity-50"';
+  const field=(l,h)=>'<label class="block font-label-md text-label-md">'+l+'<div class="mt-1">'+h+'</div></label>';
+  const input=(id,v,extra='')=>'<input id="'+id+'" '+inp+' value="'+App.esc(String(v??''))+'" '+extra+'/>';
+  const select=(id,v,opts,extra='')=>'<select id="'+id+'" '+inp+' '+extra+'>'+opts.map(o=>'<option'+(o===v?' selected':'')+'>'+o+'</option>').join('')+'</select>';
+
+  async function edit(id){
+    const [g,a,i]=await spin(Promise.all([
+      sb.from('groups').select('*').eq('id',id).single(),
+      sb.from('group_accounts').select('*').eq('group_id',id).maybeSingle(),
+      sb.rpc('groups_info')]));
+    if(g.error)return App.toast(g.error.message,false);
+    const x=g.data,ac=a.data||{},info=(i.data||[]).find(r=>r.id===id)||{};
+    const lock=x.status==='open'?'':'disabled',units=['day','week','month'];
+    const w=document.createElement('div');w.className='fixed inset-0 z-[90] bg-black/60 overflow-y-auto p-3';
+    w.innerHTML='<div class="max-w-md mx-auto rounded-2xl bg-surface-container-lowest text-on-surface p-4 flex flex-col gap-3">'+
+      '<p class="font-headline-sm text-headline-sm">Edit group</p>'+
+      (lock?'<p class="font-body-sm text-body-sm text-error">This group has started, so amounts, members and schedule are locked to protect payment records.</p>':'')+
+      field('Group name',input('et',x.title))+
+      field('About this group','<textarea id="ed" rows="3" class="w-full px-4 py-3 rounded-xl bg-surface-container-low">'+App.esc(info.description||'')+'</textarea>')+
+      field('Rules','<textarea id="er" rows="3" class="w-full px-4 py-3 rounded-xl bg-surface-container-low">'+App.esc(info.rules||'')+'</textarea>')+
+      field('Category',select('ec',x.category,['family','business','land','education','travel','other']))+
+      field('Contribution amount (₦)',input('ea',x.contribution_amount,'inputmode="numeric" '+lock))+
+      field('Members pay every','<div class="grid grid-cols-2 gap-2">'+input('en',x.pay_every||1,'inputmode="numeric" '+lock)+select('eu',x.pay_unit||'week',units,lock)+'</div>')+
+      field('Number of members',input('em',x.max_members,'inputmode="numeric" '+lock))+
+      field('A member is paid out every','<div class="grid grid-cols-2 gap-2">'+input('pn',x.payout_every||1,'inputmode="numeric" '+lock)+select('pu',x.payout_unit||'week',units,lock)+'</div>')+
+      field('Amount each member receives (₦)',input('ep',info.payout_amount||App.pot(x),'inputmode="numeric" '+(x.status==='completed'?'disabled':'')))+
+      field('Bank',input('eb',ac.bank_name,'list="banks"'))+
+      field('Account number',input('eac',ac.account_number,'inputmode="numeric" maxlength="10"'))+
+      field('Account name',input('ean',ac.account_name))+
+      '<p id="ee" class="font-body-sm text-body-sm text-error"></p>'+
+      '<div class="grid grid-cols-2 gap-2"><button id="ex" type="button" class="h-12 rounded-full bg-surface-container-high">Cancel</button><button id="es" type="button" class="h-12 rounded-full bg-primary-container text-on-primary">Save changes</button></div></div>';
+    document.body.appendChild(w);
+    $('ex').onclick=()=>w.remove();
+    $('es').onclick=async()=>{
+      const v=k=>$(k).value.trim(),n=k=>+v(k).replace(/,/g,''),bad=t=>$('ee').textContent=t;
+      if(v('et').length<3)return bad('Enter a group name.');
+      if(v('ed').length<10)return bad('Write a short description.');
+      if(!(n('ea')>0&&n('ep')>0))return bad('Enter valid amounts.');
+      if(!(n('em')>=2&&n('em')<=60))return bad('Members must be between 2 and 60.');
+      if(!(n('en')>0&&n('pn')>0))return bad('Enter valid schedule numbers.');
+      const days={day:1,week:7,month:30};
+      if(n('pn')*days[v('pu')]<n('en')*days[v('eu')])return bad('A member cannot be paid more often than members pay in.');
+      if(!/^\d{10}$/.test(v('eac')))return bad('Account number must be 10 digits.');
+      $('es').disabled=true;bad('');
+      let r=await spin(sb.rpc('admin_update_group',{p_group:id,p_title:v('et'),p_category:v('ec'),p_amount:n('ea'),p_members:n('em'),p_every:n('en'),p_unit:v('eu'),p_pevery:n('pn'),p_punit:v('pu'),p_bank:v('eb'),p_acct:v('eac'),p_acct_name:v('ean')}));
+      if(!r.error&&(v('ed')!==(info.description||'')||v('er')!==(info.rules||'')))
+        r=await spin(sb.rpc('publish_group',{p_group:id,p_description:v('ed'),p_rules:v('er'),p_payout:n('ep')}));
+      else if(!r.error&&n('ep')!==+info.payout_amount&&x.status!=='completed')
+        r=await spin(sb.rpc('admin_set_payout',{p_group:id,p_amount:n('ep')}));
+      if(r.error){$('es').disabled=false;return bad(r.error.message)}
+      App.toast('Group updated.');setTimeout(()=>location.reload(),700);
+    };
+  }
+
+  let names=null,lastErr='';
+  async function enhance(){
+    const s=$('gs');posting=!!(s&&s.disabled);paint();
+    const e=($('ge')||{}).textContent||'';
+    if(e&&e!==lastErr)App.toast(e,false);
+    lastErr=e;
+    document.querySelectorAll('#body [data-mem]:not([data-fx])').forEach(m=>{
+      m.dataset.fx=1;
+      const b=document.createElement('button');b.type='button';b.textContent='Edit group';
+      b.className='press px-3.5 py-2 rounded-full bg-surface-container-high font-label-md text-label-md';
+      b.onclick=()=>edit(m.dataset.mem);m.after(b);
+    });
+    const views=document.querySelectorAll('#body [data-view]:not([data-fx])');
+    if(!views.length)return;
+    views.forEach(b=>b.dataset.fx=1);
+    names=names||sb.from('contributions').select('id,payer_name');
+    const {data}=await names;
+    views.forEach(b=>{
+      const c=(data||[]).find(x=>x.id===b.dataset.view);
+      if(c&&c.payer_name){const p=document.createElement('p');p.className='font-label-md text-label-md';p.textContent='Name on payment: '+c.payer_name;b.nextElementSibling.appendChild(p)}
+    });
+  }
+
+  const wait=setInterval(()=>{
+    if(typeof sb==='undefined'||typeof App==='undefined'||!$('body'))return;
+    clearInterval(wait);
+    const rpc=sb.rpc.bind(sb),slow=['start_group','review_receipt','review_kyc','mark_payout_sent'];
+    sb.rpc=(n,a)=>slow.includes(n)?spin(rpc(n,a)):rpc(n,a);
+    if(!$('body').children.length)$('body').innerHTML='<div class="shimmer h-24 rounded-xl"></div><div class="shimmer h-24 rounded-xl"></div>';
+    new MutationObserver(enhance).observe($('body'),{subtree:true,childList:true,attributes:true,attributeFilter:['disabled']});
+    enhance();
+  },50);
+})();
