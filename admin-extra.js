@@ -229,6 +229,65 @@
     };
   }
 
+  // ---- sort the Groups page by payment schedule, with a status filter ----
+  const KINDS=['Daily payment','Weekly payment','Every 2 weeks','Monthly payment','Other schedules'];
+  let fStat='all',fKind='all',arranging=false;
+  const kindOf=g=>{
+    const u=g.pay_unit||(g.frequency==='monthly'?'month':'week'),n=g.pay_every||1;
+    if(n===1)return u==='day'?KINDS[0]:u==='week'?KINDS[1]:KINDS[3];
+    return n===2&&u==='week'?KINDS[2]:KINDS[4];
+  };
+  async function arrange(){
+    const body=$('body');
+    if(arranging||body.querySelector('#fx-bar')||!body.querySelector('[data-mem]'))return;
+    arranging=true;
+    const {data,error}=await sb.from('groups').select('*');
+    arranging=false;
+    if(error||body.querySelector('#fx-bar'))return;
+    const items=[...body.querySelectorAll('[data-mem]')].map(m=>({el:m.closest('#body > div'),g:data.find(x=>x.id===m.dataset.mem)})).filter(x=>x.el&&x.g);
+    if(!items.length)return;
+    const bar=document.createElement('div');bar.id='fx-bar';bar.className='flex flex-col gap-2';
+    const list=document.createElement('div');list.className='flex flex-col gap-space-sm';
+    KINDS.forEach(k=>{
+      const mine=items.filter(x=>kindOf(x.g)===k);if(!mine.length)return;
+      const sec=document.createElement('section');sec.dataset.kind=k;sec.className='flex flex-col gap-space-sm';
+      sec.innerHTML='<h2 class="font-headline-sm text-headline-sm pt-2">'+k+'</h2>';
+      mine.forEach(x=>{x.el.dataset.stat=x.g.status;sec.appendChild(x.el)});
+      list.appendChild(sec);
+    });
+    const none=document.createElement('p');none.className='text-center py-6 text-on-surface-variant';none.textContent='No groups match this filter.';
+    list.appendChild(none);
+    function apply(){
+      let total=0;
+      list.querySelectorAll('section').forEach(sec=>{
+        let shown=0;
+        sec.querySelectorAll('[data-stat]').forEach(c=>{const ok=(fStat==='all'||c.dataset.stat===fStat);c.style.display=ok?'':'none';if(ok)shown++});
+        const on=(fKind==='all'||fKind===sec.dataset.kind)&&shown;
+        sec.style.display=on?'':'none';if(on)total+=shown;
+      });
+      none.style.display=total?'none':'';
+      chips();
+    }
+    function chips(){
+      const row=(opts,cur,set)=>{
+        const d=document.createElement('div');d.className='flex flex-wrap gap-2';
+        opts.forEach(([v,l,n])=>{
+          const b=document.createElement('button');b.type='button';b.textContent=l+' ('+n+')';
+          b.className='press px-3.5 py-2 rounded-full font-label-md text-label-md '+(cur===v?'bg-primary text-on-primary':'bg-surface-container-low text-on-surface-variant');
+          b.onclick=()=>{set(v);apply()};d.appendChild(b);
+        });
+        return d;
+      };
+      const st=v=>items.filter(x=>x.g.status===v).length;
+      bar.replaceChildren(
+        row([['all','All',items.length],['active','Running',st('active')],['open','Open',st('open')],['completed','Completed',st('completed')]],fStat,v=>fStat=v),
+        row([['all','All payments',items.length],...KINDS.map(k=>[k,k,items.filter(x=>kindOf(x.g)===k).length]).filter(x=>x[2])],fKind,v=>fKind=v));
+    }
+    body.append(bar,list);
+    if(fKind!=='all'&&!items.some(x=>kindOf(x.g)===fKind))fKind='all';
+    apply();
+  }
+
   let names=null,lastErr='';
   async function enhance(){
     const s=$('gs');posting=!!(s&&s.disabled);paint();
@@ -241,6 +300,7 @@
       b.className='press px-3.5 py-2 rounded-full bg-surface-container-high font-label-md text-label-md';
       b.onclick=()=>edit(m.dataset.mem);m.after(b);
     });
+    arrange();
     const views=document.querySelectorAll('#body [data-view]:not([data-fx])');
     if(!views.length)return;
     views.forEach(b=>b.dataset.fx=1);
