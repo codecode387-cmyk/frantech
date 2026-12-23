@@ -167,8 +167,10 @@
     '#fx-load{position:fixed;inset:0;z-index:300;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center}'+
     '#fx-load i{width:52px;height:52px;border-radius:50%;border:5px solid rgba(255,255,255,.35);border-top-color:#fff;animation:fxs .8s linear infinite}@keyframes fxs{to{transform:rotate(360deg)}}';
   document.head.appendChild(st);
+  const fit=document.createElement('style');
+  fit.textContent='html,body{max-width:100%;overflow-x:hidden}#body,#body *{min-width:0}#body p,#body h3{overflow-wrap:anywhere}input,select,textarea{max-width:100%;min-width:0}';
+  document.head.appendChild(fit);
   const load=document.createElement('div');load.id='fx-load';load.innerHTML='<i role="status" aria-label="Loading"></i>';
-  document.body.appendChild(load);
   let busy=0,posting=false;
   const paint=()=>load.style.display=(busy>0||posting)?'flex':'none';
   const spin=p=>{busy++;paint();return Promise.resolve(p).finally(()=>{busy--;paint()})};
@@ -253,6 +255,7 @@
   const wait=setInterval(()=>{
     if(typeof sb==='undefined'||typeof App==='undefined'||!$('body'))return;
     clearInterval(wait);
+    document.body.appendChild(load);
     const rpc=sb.rpc.bind(sb),slow=['start_group','review_receipt','review_kyc','mark_payout_sent'];
     sb.rpc=(n,a)=>slow.includes(n)?spin(rpc(n,a)):rpc(n,a);
     if(!$('body').children.length)$('body').innerHTML='<div class="shimmer h-24 rounded-xl"></div><div class="shimmer h-24 rounded-xl"></div>';
