@@ -52,7 +52,7 @@
   </section>
 
   <section id="notifications" class="rise rounded-xl bg-surface-container-lowest p-space-md shadow-[0_4px_20px_-2px_rgba(15,23,42,0.05)]" style="--i:4">
-    <h2 class="font-headline-sm text-headline-sm">Notifications</h2><p class="font-body-sm text-body-sm text-on-surface-variant mb-2">Choose which alerts show in your notification bell.</p>
+    <h2 class="font-headline-sm text-headline-sm">Notifications</h2><p class="font-body-sm text-body-sm text-on-surface-variant mb-2">Choose which alerts you want to get.</p>
     <div id="prefs" class="flex flex-col divide-y divide-outline-variant/40"></div>
   </section>
 
@@ -170,8 +170,8 @@
     $('themes').querySelectorAll('button').forEach(b=>b.onclick=()=>{Theme.set(b.dataset.th);paintT()})};paintT();
 
   // ---- notification settings ----
-  const P=[['reminders','Payment reminders','Due dates and when your payout turn comes'],['receipts','Receipt updates','When a receipt is confirmed or rejected'],['payouts','Payout alerts','When a payout is sent to you'],['groups','Group updates','When a group you joined starts']];
-  const prefs=Object.assign({reminders:true,receipts:true,payouts:true,groups:true},S.notif_prefs||{});
+  const P=[['reminders','Payment reminders','Due dates and when your payout turn comes'],['receipts','Receipt updates','When a receipt is confirmed or rejected'],['payouts','Payout alerts','When a payout is sent to you'],['groups','Group updates','When a group you joined starts'],['daily','Daily savings messages','A morning message on your phone to encourage saving']];
+  const prefs=Object.assign({reminders:true,receipts:true,payouts:true,groups:true,daily:true},S.notif_prefs||{});
   const paintP=()=>{$('prefs').innerHTML=P.map(([k,t,d])=>{const on=prefs[k]!==false;return '<div class="flex items-center justify-between gap-3 py-3"><div class="min-w-0"><p class="font-label-lg text-label-lg">'+t+'</p><p class="font-body-sm text-body-sm text-on-surface-variant">'+d+'</p></div><button data-p="'+k+'" role="switch" aria-checked="'+on+'" aria-label="'+t+'" class="shrink-0 w-12 h-6 rounded-full p-0.5 flex items-center transition-colors '+(on?'bg-primary-container':'bg-surface-container-highest')+'" type="button"><div class="w-5 h-5 rounded-full bg-white shadow-sm transition-transform" style="transform:'+(on?'translateX(24px)':'none')+'"></div></button></div>'}).join('');
     $('prefs').querySelectorAll('button').forEach(b=>b.onclick=async()=>{
       const k=b.dataset.p,prev=prefs[k]!==false;prefs[k]=!prev;paintP();
