@@ -1,3 +1,30 @@
+/* App-style loading screen: logo splash on first open, small spinner between pages */
+(function () {
+  let first = true;
+  try { first = !sessionStorage.getItem("frantech_splash"); sessionStorage.setItem("frantech_splash", "1"); } catch (e) {}
+  const s = document.createElement("style");
+  s.textContent = "#splash{position:fixed;inset:0;z-index:999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;background:rgb(var(--c-surface,255 255 255));transition:opacity .35s}" +
+    "#splash.out{opacity:0;pointer-events:none}" +
+    "#splash img{width:120px;height:auto;animation:spPulse 1.4s ease-in-out infinite}" +
+    "#splash i{width:36px;height:36px;border-radius:50%;border:4px solid rgba(11,143,69,.2);border-top-color:#0B8F45;animation:spSpin .8s linear infinite}" +
+    "@keyframes spSpin{to{transform:rotate(360deg)}}@keyframes spPulse{50%{transform:scale(1.08)}}";
+  document.head.appendChild(s);
+  const d = document.createElement("div");
+  d.id = "splash";
+  d.setAttribute("role", "status");
+  d.setAttribute("aria-label", "Loading");
+  d.innerHTML = (first ? '<img src="logo.png" alt="">' : "") + "<i></i>";
+  d.style.visibility = "visible";
+  document.documentElement.appendChild(d);
+
+  const start = Date.now(), min = first ? 900 : 0;
+  const hide = () => { d.classList.add("out"); setTimeout(() => d.remove(), 400); };
+  const wait = setInterval(() => {
+    const ready = document.readyState !== "loading" && document.body && !document.body.classList.contains("invisible");
+    if ((ready && Date.now() - start >= min) || Date.now() - start > 10000) { clearInterval(wait); hide(); }
+  }, 100);
+})();
+
 /* Hide icon names (e.g. "account_balance_wallet") until the icon font has loaded */
 (function () {
   const s = document.createElement("style");
