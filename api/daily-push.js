@@ -88,6 +88,7 @@ module.exports = async function handler(req, res) {
     // Remove phones that no longer exist
     for (const ep of dead) await db('push_subscriptions?endpoint=eq.' + encodeURIComponent(ep), { method: 'DELETE' });
 
+    console.log('daily-push result', { phones: subs.length, sent, failed, removed: dead.length, optedOut: off.size });
     return res.status(200).json({ message: msg, sent, failed });
   } catch (e) {
     console.error(e);
