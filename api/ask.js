@@ -1,6 +1,6 @@
-// Vercel serverless function: /api/ask
+// Vercel serverless function: /api/ask  (uses Groq's free plan)
 // Env vars (Vercel > Project > Settings > Environment Variables):
-//   ANTHROPIC_API_KEY   (required)  your Anthropic API key
+//   GROQ_API_KEY        (required)  free key from console.groq.com
 //   SUPABASE_URL        (optional)  defaults to your project URL
 //   SUPABASE_ANON_KEY   (optional)  defaults to your publishable key
 // If your other /api files use "export default", change the next line to: export default async function handler(req, res) {
@@ -10,7 +10,7 @@ module.exports = async function handler(req, res) {
 
   const SB_URL = process.env.SUPABASE_URL || 'https://ajinnakmwdsosterrotj.supabase.co';
   const SB_KEY = process.env.SUPABASE_ANON_KEY || 'sb_publishable_Dc3PgfHhp3Cz48BE1Pb2pg_C0Q43CGX';
-  if (!process.env.ANTHROPIC_API_KEY) return res.status(500).json({ message: 'Support chat is not set up yet.' });
+  if (!process.env.GROQ_API_KEY) return res.status(500).json({ message: 'Support chat is not set up yet.' });
 
   // 1. Only logged-in members can use it
   const token = (req.headers.authorization || '').replace(/^Bearer\s+/i, '');
@@ -31,7 +31,7 @@ module.exports = async function handler(req, res) {
   // 3. Clean the conversation
   let msgs = Array.isArray(req.body && req.body.messages) ? req.body.messages : [];
   msgs = msgs.filter(m => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content.trim())
-             .map(m => ({ role: m.role, content: m.content.slice(0, 600) })).slice(-12);
+             .map(m => ({ role: m.role, content: m.content.slice(0, 600) })).slice(-8);
   while (msgs.length && msgs[0].role !== 'user') msgs.shift();
   const clean = [];
   for (const m of msgs) { if (clean.length && clean[clean.length - 1].role === m.role) clean[clean.length - 1] = m; else clean.push(m); }
@@ -55,18 +55,29 @@ Rules:
 - If you are not sure, say so and point to the admin. Do not invent rules, fees, interest or dates.
 - Only help with Frantech Ajo and general ajo savings questions. Politely decline anything else.`;
 
-  // 4. Ask Claude
+  // 4. Ask the AI (Groq)
   try {
-    const r = await fetch('https://api.anthropic.com/v1/messages', {
+    const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' },
-      body: JSON.stringify({ model: 'claude-haiku-5-5', max_tokens: 500, system: SYSTEM, messages: clean })
+      headers: { 'content-type': 'application/json', Authorization: 'Bearer ' + process.env.GROQ_API_KEY },
+      body: JSON.stringify({
+        model: 'openai/gpt-oss-20b',
+        max_completion_tokens: 800,
+        reasoning_effort: 'low',
+        include_reasoning: false,
+        messages: [{ role: 'system', content: SYSTEM }, ...clean]
+      })
     });
-    if (!r.ok) throw new Error('upstream ' + r.status);
+    if (r.status === 429) return res.status(429).json({ message: 'The assistant has reached its limit for now. Try later, or tap "Talk to a real person".' });
+    if (!r.ok) {
+      console.error('Groq error', r.status, await r.text());
+      throw new Error('upstream');
+    }
     const j = await r.json();
-    const reply = (j.content || []).filter(b => b.type === 'text').map(b => b.text).join('\n').trim();
+    const reply = ((j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || '').trim();
     return res.status(200).json({ reply: reply || 'Sorry, I could not come up with an answer. Please try again.' });
   } catch (e) {
+    console.error(e);
     return res.status(502).json({ message: 'Support is busy right now. Please try again in a moment.' });
   }
 };
