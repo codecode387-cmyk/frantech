@@ -1,3 +1,14 @@
+/* Hide icon names (e.g. "account_balance_wallet") until the icon font has loaded */
+(function () {
+  const s = document.createElement("style");
+  s.textContent = ".material-symbols-outlined{display:inline-block;width:1em;overflow:hidden;white-space:nowrap;flex-shrink:0}html:not(.icons-ready) .material-symbols-outlined{visibility:hidden}";
+  document.head.appendChild(s);
+  const show = () => document.documentElement.classList.add("icons-ready");
+  if (!document.fonts) return show();
+  const check = () => document.fonts.load('24px "Material Symbols Outlined"').then(f => { if (f.length) show(); return f.length; }).catch(() => 0);
+  check().then(n => { if (!n) window.addEventListener("load", check); });
+})();
+
 /* Shared Supabase client + biometric helpers (used by every page) */
 const SUPABASE_URL = "https://ajinnakmwdsosterrotj.supabase.co";
 const SUPABASE_KEY = "sb_publishable_Dc3PgfHhp3Cz48BE1Pb2pg_C0Q43CGX"; // publishable key: safe in frontend
