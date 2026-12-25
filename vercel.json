@@ -8,3 +8,8 @@
       { "key": "Cache-Control", "value": "no-cache" } ] }
   ]
 }
+{
+  "crons": [
+    { "path": "/api/daily-push", "schedule": "0 7 * * *" }
+  ]
+}
