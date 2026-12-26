@@ -24,10 +24,11 @@ main{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;backg
 .sheet{position:relative;z-index:4;flex:1;background:#fff;border-radius:28px 28px 0 0;margin-top:-26px;padding:26px 20px calc(24px + env(safe-area-inset-bottom,0));box-shadow:0 -12px 30px rgba(0,0,0,.25);animation:up .6s cubic-bezier(.2,.8,.2,1) both}
 @keyframes up{from{opacity:0;transform:translateY(24px)}}
 .sheet h1{color:var(--k);font-size:26px;margin:0 0 4px;letter-spacing:-.02em}
-.sub{color:var(--mut);font-size:14px;margin:0 0 18px}
+.sub{color:var(--mut);font-size:14px;margin:0 0 18px;overflow-wrap:anywhere}
 form{display:flex;flex-direction:column;gap:12px}
 input[type=text],input[type=email],input[type=tel],input[type=password]{width:100%;height:52px;border-radius:14px;border:1.5px solid #cfd6d1;padding:0 14px;font:500 16px 'Plus Jakarta Sans',sans-serif;color:var(--k);background:#fff;outline:none;transition:border-color .2s,box-shadow .2s}
 input:focus{border-color:var(--g);box-shadow:0 0 0 3px rgba(11,143,69,.2)}
+#code{text-align:center;font-size:26px;font-weight:700;letter-spacing:.35em}
 .pw{position:relative}.pw button{position:absolute;right:6px;top:7px;height:38px;padding:0 10px;border:0;background:none;color:var(--g);font:600 13px 'Plus Jakarta Sans',sans-serif;cursor:pointer}
 .primary{height:54px;border:0;border-radius:999px;background:var(--g);color:#fff;font:700 15px 'Plus Jakarta Sans',sans-serif;cursor:pointer;transition:transform .15s;box-shadow:0 10px 22px rgba(11,143,69,.3)}
 .primary:active{transform:scale(.98)}.primary:disabled{opacity:.6}
@@ -37,10 +38,14 @@ input:focus{border-color:var(--g);box-shadow:0 0 0 3px rgba(11,143,69,.2)}
 .sbtn svg{width:20px;height:20px;flex:none}
 .or{display:flex;align-items:center;gap:10px;color:var(--mut);font-size:12px;margin:0 0 14px}.or::before,.or::after{content:"";flex:1;height:1px;background:#e1e6e2}
 .link{background:none;border:0;color:var(--g);font:600 13px 'Plus Jakarta Sans',sans-serif;cursor:pointer;padding:4px}
+.link:disabled{color:var(--mut);cursor:default}
 .msg{font-size:13px;min-height:18px;margin:0}.err{color:#ba1a1a}.ok{color:var(--g2)}
 .foot{text-align:center;font-size:14px;color:#3b443f;margin:16px 0 0}.foot a{color:var(--g);font-weight:700;text-decoration:none}
 .shake{animation:shake .4s}@keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
 .legalnote{font-size:12px;color:#3b443f;line-height:1.55;margin:0}.legalnote a{color:var(--g);font-weight:700;text-decoration:none}
+#load{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:rgba(255,255,255,.94);font-weight:700;font-size:15px}
+#load i{width:52px;height:52px;border-radius:50%;border:5px solid rgba(11,143,69,.2);border-top-color:var(--g);animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
 .hide{display:none!important}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
@@ -51,31 +56,49 @@ input:focus{border-color:var(--g);box-shadow:0 0 0 3px rgba(11,143,69,.2)}
   <div class="toast"><i>&#10003;</i><span>Cash out successful<small>&#8358;250,000 received</small></span></div>
 </section>
 <section class="sheet">
-  <h1>Create your account</h1><p class="sub">Join a savings circle with people you trust.</p>
-  <div class="social">
-    <button class="sbtn" id="gBtn" type="button"><svg viewBox="0 0 24 24"><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5a5.6 5.6 0 0 1-2.4 3.7v3h3.9c2.3-2.1 3.5-5.2 3.5-8.9z"/><path fill="#34A853" d="M12 24c3.2 0 6-1.1 7.9-2.9l-3.9-3c-1.1.7-2.4 1.2-4 1.2-3.1 0-5.7-2.1-6.6-4.9H1.4v3.1A12 12 0 0 0 12 24z"/><path fill="#FBBC05" d="M5.4 14.4a7.2 7.2 0 0 1 0-4.8V6.5H1.4a12 12 0 0 0 0 11z"/><path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4A12 12 0 0 0 1.4 6.5l4 3.1C6.3 6.9 8.9 4.8 12 4.8z"/></svg>Continue with Google</button>
+  <div id="signBox">
+    <h1>Create your account</h1><p class="sub">Join a savings circle with people you trust.</p>
+    <div class="social">
+      <button class="sbtn" id="gBtn" type="button"><svg viewBox="0 0 24 24"><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5a5.6 5.6 0 0 1-2.4 3.7v3h3.9c2.3-2.1 3.5-5.2 3.5-8.9z"/><path fill="#34A853" d="M12 24c3.2 0 6-1.1 7.9-2.9l-3.9-3c-1.1.7-2.4 1.2-4 1.2-3.1 0-5.7-2.1-6.6-4.9H1.4v3.1A12 12 0 0 0 12 24z"/><path fill="#FBBC05" d="M5.4 14.4a7.2 7.2 0 0 1 0-4.8V6.5H1.4a12 12 0 0 0 0 11z"/><path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4A12 12 0 0 0 1.4 6.5l4 3.1C6.3 6.9 8.9 4.8 12 4.8z"/></svg>Continue with Google</button>
+    </div>
+    <p class="or">or sign up with email</p>
+    <form id="f" novalidate>
+      <input id="name" type="text" placeholder="Full name" autocomplete="name"/>
+      <input id="phone" type="tel" placeholder="Phone number (0803 123 4567)" autocomplete="tel"/>
+      <input id="email" type="email" placeholder="Email address" autocomplete="email"/>
+      <div class="pw"><input id="pass" type="password" placeholder="Password (min. 8 characters)" autocomplete="new-password"/><button type="button" id="eye">Show</button></div>
+      <p class="legalnote">By creating an account you agree to our <a href="#" data-legal="terms">Terms &amp; Conditions</a> and <a href="#" data-legal="privacy">Privacy Policy</a>. You will be asked to read and confirm them before your account is created.</p>
+      <p class="msg" id="msg" role="status"></p>
+      <button class="primary" id="go">Sign me up</button>
+    </form>
   </div>
-  <p class="or">or sign up with email</p>
-  <form id="f" novalidate>
-    <input id="name" type="text" placeholder="Full name" autocomplete="name"/>
-    <input id="phone" type="tel" placeholder="Phone number (0803 123 4567)" autocomplete="tel"/>
-    <input id="email" type="email" placeholder="Email address" autocomplete="email"/>
-    <div class="pw"><input id="pass" type="password" placeholder="Password (min. 8 characters)" autocomplete="new-password"/><button type="button" id="eye">Show</button></div>
-    <p class="legalnote">By creating an account you agree to our <a href="#" data-legal="terms">Terms &amp; Conditions</a> and <a href="#" data-legal="privacy">Privacy Policy</a>. You will be asked to read and confirm them before your account is created.</p>
-    <p class="msg" id="msg" role="status"></p>
-    <button class="primary" id="go">Create account</button>
-  </form>
+
+  <div id="codeBox" class="hide">
+    <h1>Check your email</h1><p class="sub">Enter the code we sent to <strong id="sentTo"></strong>. Check Spam if you don't see it.</p>
+    <form id="cf" novalidate>
+      <input id="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="------" aria-label="Verification code"/>
+      <p class="msg" id="cmsg" role="status"></p>
+      <button class="primary" id="verify">Confirm code</button>
+      <button class="link" id="resend" type="button">Resend code</button>
+      <button class="link" id="change" type="button">Use a different email</button>
+    </form>
+  </div>
   <p class="foot">Already have an account? <a href="login.html">Log in</a></p>
 </section>
 </main>
+<div id="load" class="hide" role="status"><i></i><span id="loadT"></span></div>
 <script>
 const $=i=>document.getElementById(i);
-function say(t,ok){$("msg").textContent=t;$("msg").className="msg "+(ok?"ok":"err")}
-function fail(t){say(t);const f=$("f");f.classList.remove("shake");void f.offsetWidth;f.classList.add("shake")}
+const PENDING="frantech_pending_email";
+function say(t,ok,id="msg"){$(id).textContent=t;$(id).className="msg "+(ok?"ok":"err")}
+function shake(id){const f=$(id);f.classList.remove("shake");void f.offsetWidth;f.classList.add("shake")}
+function fail(t){say(t);shake("f")}
+function codeFail(t){say(t,false,"cmsg");shake("cf")}
+function loading(t){$("loadT").textContent=t||"";$("load").classList.toggle("hide",!t)}
 const NEED_TERMS="You need to read and accept the Terms and Privacy Policy to create an account.";
 $("eye").onclick=()=>{const p=$("pass"),s=p.type==="password";p.type=s?"text":"password";$("eye").textContent=s?"Hide":"Show"};
 Legal.bind();
-sb.auth.getSession().then(({data})=>{if(data.session)location.replace("login.html")});
+sb.auth.getSession().then(({data})=>{if(data.session&&!$("load").offsetParent&&$("codeBox").classList.contains("hide"))location.replace("login.html")});
 
 // Google sign-in: the pop-up comes first, then the provider sends the person back to login.html, which lets them in
 async function social(provider){
@@ -88,9 +111,30 @@ async function social(provider){
 }
 $("gBtn").onclick=()=>social("google");
 
+// ---- resend wait ----
+let timer;
+function cooldown(){
+  let n=60;const b=$("resend");clearInterval(timer);b.disabled=true;b.textContent="Resend code in "+n+"s";
+  timer=setInterval(()=>{n--;if(n<=0){clearInterval(timer);b.disabled=false;b.textContent="Resend code"}else b.textContent="Resend code in "+n+"s"},1000);
+}
+
+// ---- code step (the email is remembered in case the phone reloads the page while they open Gmail) ----
+function showCode(email){
+  sessionStorage.setItem(PENDING,email);
+  $("sentTo").textContent=email;$("signBox").classList.add("hide");$("codeBox").classList.remove("hide");
+  $("code").value="";say("",true,"cmsg");$("code").focus();cooldown();
+}
+async function enter(){
+  sessionStorage.removeItem(PENDING);
+  sessionStorage.setItem("frantech_unlocked","1");
+  try{await sb.rpc("claim_staff_invite")}catch(e){}
+  loading("Account created. Taking you in…");
+  setTimeout(()=>location.href="dashboard.html",1200);
+}
+
 $("f").onsubmit=async e=>{
   e.preventDefault();
-  const name=$("name").value.trim(),phone=$("phone").value.trim(),email=$("email").value.trim(),password=$("pass").value;
+  const name=$("name").value.trim(),phone=$("phone").value.trim(),email=$("email").value.trim().toLowerCase(),password=$("pass").value;
   if(name.length<2)return fail("Enter your full name.");
   if(!/^(\+?234|0)\d{10}$/.test(phone.replace(/[\s-]/g,"")))return fail("Enter a valid Nigerian phone number.");
   if(!/^\S+@\S+\.\S+$/.test(email))return fail("Enter a valid email address.");
@@ -98,10 +142,44 @@ $("f").onsubmit=async e=>{
   say("");
   // the Terms + Privacy pop-up: they must read to the end and tap "I understand and agree"
   if(!(await Legal.open({mode:"accept"})))return fail(NEED_TERMS);
-  const b=$("go");b.disabled=true;b.textContent="Creating account…";
-  const {data,error}=await sb.auth.signUp({email,password,options:{data:{full_name:name,phone,terms_version:Legal.VERSION,terms_accepted_at:Legal.acceptedAt()||new Date().toISOString()}}});
-  if(error){b.disabled=false;b.textContent="Create account";return fail(/already registered/i.test(error.message)?"This email already has an account. Log in instead.":error.message)}
-  if(data.session){sessionStorage.setItem("frantech_unlocked","1");try{await sb.rpc("claim_staff_invite")}catch(e){}say("Account created. Taking you in…",true);setTimeout(()=>location.href="dashboard.html",700)}
-  else{say("Account created. Log in to continue.",true);setTimeout(()=>location.href="login.html",1200)}
+  const b=$("go");b.disabled=true;loading("Sending your code…");
+  try{
+    const {data,error}=await sb.auth.signUp({email,password,options:{data:{full_name:name,phone,terms_version:Legal.VERSION,terms_accepted_at:Legal.acceptedAt()||new Date().toISOString()}}});
+    if(error)throw error;
+    if(data.session)return enter();
+    // Supabase returns an empty identities list when the email already has a confirmed account
+    if(data.user&&data.user.identities&&!data.user.identities.length)throw new Error("already registered");
+    loading("");showCode(email);
+  }catch(err){
+    loading("");
+    fail(/already registered/i.test(err.message)?"This email already has an account. Log in instead.":/rate limit|security purposes/i.test(err.message)?"Too many tries. Please wait a minute.":err.message);
+  }
+  b.disabled=false;
 };
+
+$("cf").onsubmit=async e=>{
+  e.preventDefault();
+  const token=$("code").value.replace(/\D/g,""),email=sessionStorage.getItem(PENDING);
+  if(token.length<6)return codeFail("Enter the full code from your email.");
+  const b=$("verify");b.disabled=true;say("",true,"cmsg");loading("Creating your account…");
+  try{
+    const {data,error}=await sb.auth.verifyOtp({email,token,type:"signup"});
+    if(error)throw error;
+    if(!data.session)throw new Error("no session");
+    await enter();
+  }catch(err){
+    loading("");b.disabled=false;
+    codeFail(/expired|invalid/i.test(err.message)?"That code is wrong or has expired.":"Could not confirm the code. Please try again.");
+  }
+};
+
+$("resend").onclick=async()=>{
+  $("resend").disabled=true;
+  const {error}=await sb.auth.resend({type:"signup",email:sessionStorage.getItem(PENDING)});
+  if(error){$("resend").disabled=false;return codeFail("Could not resend. Wait a minute and try again.")}
+  say("A new code has been sent.",true,"cmsg");cooldown();
+};
+$("change").onclick=()=>{sessionStorage.removeItem(PENDING);clearInterval(timer);$("codeBox").classList.add("hide");$("signBox").classList.remove("hide")};
+$("code").oninput=()=>{$("code").value=$("code").value.replace(/\D/g,"")};
+if(sessionStorage.getItem(PENDING))showCode(sessionStorage.getItem(PENDING));
 </script></body></html>
