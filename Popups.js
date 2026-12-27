@@ -78,7 +78,7 @@
     });
   }
 
-  document.addEventListener("DOMContentLoaded", async () => {
+  const start = async () => {
     const { data: { session } } = await sb.auth.getSession();
     if (!session) return;
     if (page === "admin") {
@@ -90,5 +90,6 @@
     }
     await welcome(session.user);
     await unread(session.user);
-  });
+  };
+  document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", start) : start();
 })();
