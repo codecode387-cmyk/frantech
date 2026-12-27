@@ -3,7 +3,8 @@
 (function(){
   const $=id=>document.getElementById(id);
   const esc=s=>App.esc(s==null?'':String(s));
-  const ITEMS=[['groups','Groups','groups'],['users','Users','person_search'],['ids','ID checks','badge'],['receipts','Receipts','receipt_long'],['payouts','Payouts','payments'],['chats','Chats','forum'],['staff','Staff','admin_panel_settings']];
+  const ITEMS=[['groups','Groups','groups'],['users','Users','person_search'],['ids','ID checks','badge'],['receipts','Receipts','receipt_long'],['payouts','Payouts','payments'],['chats','Chats','forum'],['staff','Staff','admin_panel_settings'],['announce','Announce','campaign'],['remove','Delete user','person_remove']];
+  window.faPopups=true; // admin tools are built in here, so popups.js must not add them twice
   const card='rounded-xl bg-surface-container-lowest p-space-md shadow-[0_4px_20px_-2px_rgba(15,23,42,0.05)]';
   const inp='class="w-full h-12 px-4 rounded-xl bg-surface-container-low text-on-surface font-body-md text-body-md outline-none focus:ring-2 focus:ring-primary-container"';
   let cur=location.hash==='#chats'?'chats':'groups',owner=false,drawer,bar;
@@ -24,10 +25,12 @@
 
   function go(k){
     cur=k;close();
-    const native=document.querySelector('#tabs [data-t="'+(k==='users'||k==='staff'?'groups':k)+'"]');
+    const native=document.querySelector('#tabs [data-t="'+(['users','staff','announce','remove'].includes(k)?'groups':k)+'"]');
     if(native)native.click();
     if(k==='users')users();
     if(k==='staff')staff();
+    if(k==='announce')announce();
+    if(k==='remove')removeUser();
     paint();window.scrollTo(0,0);
   }
 
@@ -88,6 +91,57 @@
       }).join('')||'<div class="'+card+' text-center py-8 font-body-sm text-body-sm text-on-surface-variant">No members found.</div>';
     };
     $('uq').oninput=e=>list(e.target.value);list('');
+  }
+
+  // ---------------- Announcements ----------------
+  async function announce(){
+    const body=$('body');
+    body.innerHTML='<div class="'+card+' flex flex-col gap-3"><p class="font-label-lg text-label-lg">Post an announcement</p><input id="at" '+inp+' maxlength="100" placeholder="Title"/><textarea id="ab" rows="5" maxlength="2000" class="w-full px-4 py-3 rounded-xl bg-surface-container-low text-on-surface" placeholder="Message to all members"></textarea><p id="am" class="font-body-sm text-body-sm text-error break-words"></p><button id="as" class="press h-12 rounded-full bg-primary-container text-on-primary font-label-lg text-label-lg" type="button">Post to all members</button></div><div id="al" class="flex flex-col gap-space-sm"></div>';
+    const history=async()=>{
+      const {data,error}=await sb.from('announcements').select('id,title').order('created_at',{ascending:false}).limit(10);
+      if(cur!=='announce')return;
+      if(error){$('am').textContent=error.message;return}
+      $('al').innerHTML=data.map(n=>'<div class="'+card+' flex items-center justify-between gap-3"><p class="font-body-md text-body-md break-words min-w-0">'+esc(n.title)+'</p><button data-x="'+esc(n.id)+'" class="text-error font-label-md text-label-md shrink-0" type="button">Delete</button></div>').join('');
+      $('al').querySelectorAll('[data-x]').forEach(b=>b.onclick=async()=>{
+        if(!confirm('Delete this announcement?'))return;
+        const r=await sb.from('announcements').delete().eq('id',b.dataset.x);
+        r.error?App.toast(r.error.message,false):history();
+      });
+    };
+    $('as').onclick=async()=>{
+      const t=$('at').value.trim(),m=$('ab').value.trim(),b=$('as');
+      if(!t||!m){$('am').textContent='Enter a title and a message.';return}
+      b.disabled=true;
+      const {error}=await sb.rpc('post_announcement',{p_title:t,p_body:m});
+      b.disabled=false;
+      if(error){$('am').textContent=error.message;return}
+      $('at').value='';$('ab').value='';$('am').textContent='';App.toast('Announcement posted.');history();
+    };
+    history();
+  }
+
+  // ---------------- Delete user ----------------
+  async function removeUser(){
+    const body=$('body');
+    body.innerHTML='<div class="shimmer h-24 rounded-xl"></div>';
+    const {data,error}=await sb.rpc('admin_user_list');
+    if(cur!=='remove')return;
+    if(error){body.innerHTML='<div class="'+card+' text-error break-words">'+esc(error.message)+'</div>';return}
+    body.innerHTML='<p class="font-body-sm text-body-sm text-error">Deleting a user is permanent. Only the owner can do it.</p><input id="dq" '+inp+' placeholder="Search name or email"/><div id="dl" class="flex flex-col gap-space-sm"></div>';
+    const list=()=>{
+      const q=$('dq').value.toLowerCase();
+      const rows=data.filter(u=>u.email&&((u.full_name||'')+' '+u.email).toLowerCase().includes(q));
+      $('dl').innerHTML=rows.map(u=>'<div class="'+card+' flex items-center gap-3"><div class="min-w-0 flex-1"><p class="font-label-lg text-label-lg truncate">'+esc(u.full_name||'Member')+'</p><p class="font-body-sm text-body-sm text-on-surface-variant break-words">'+esc(u.email)+'</p></div><button data-u="'+esc(u.email)+'" class="press px-3 py-2 rounded-full bg-error-container text-on-error-container font-label-md text-label-md shrink-0" type="button">Delete</button></div>').join('');
+      $('dl').querySelectorAll('[data-u]').forEach(b=>b.onclick=async()=>{
+        const email=b.dataset.u;
+        if(prompt('Delete '+email+' forever? Type DELETE to confirm.')!=='DELETE')return;
+        b.disabled=true;
+        const r=await sb.rpc('admin_delete_user',{p_email:email});
+        if(r.error){alert(r.error.message);b.disabled=false;return}
+        data.splice(data.findIndex(u=>u.email===email),1);list();App.toast('User deleted.');
+      });
+    };
+    $('dq').oninput=list;list();
   }
 
   // ---------------- Staff (email + password) ----------------
