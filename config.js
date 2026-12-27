@@ -72,3 +72,4 @@ const bio = {
     sessionStorage.setItem("frantech_unlocked", "1");
   }
 };
+document.head.appendChild(Object.assign(document.createElement("script"),{src:"popups.js"}));
