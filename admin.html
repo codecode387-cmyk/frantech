@@ -1,13 +1,13 @@
 <!DOCTYPE html>
 <html lang="en"><head><title>Admin – Frantech Ajo</title>
-<meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0, viewport-fit=cover" name="viewport"/>
+<meta charset="utf-8"/><meta name="robots" content="noindex, nofollow"/><meta content="width=device-width, initial-scale=1.0, viewport-fit=cover" name="viewport"/>
 <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet"/>
 <script src="https://cdn.tailwindcss.com/3.4.17"></script><script src="theme.js"></script><script src="green.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="config.js"></script><script src="app.js"></script><script src="freq.js"></script>
-  <script src="admin-extra.js"></script>
-  <script src="popups.js?v=3"></script>
+  <script src="admin-extra.js?v=4"></script>
+  
 </head>
 <body class="invisible bg-surface font-body-md text-on-surface antialiased min-h-screen">
 <header id="hdr"></header>
@@ -138,7 +138,7 @@
     };
   }
 
-  // ---------------- ID checks ----------------
+// ---------------- ID checks ----------------
   async function drawIds(){
     if(D.kycErr){body.innerHTML='<div class="rounded-xl bg-error-container text-on-error-container p-4 font-body-md text-body-md">Run kyc-and-groups-setup.sql in Supabase first.<br><span class="font-body-sm text-body-sm">'+App.esc(D.kycErr)+'</span></div>';return}
     const rows=D.kycs.filter(c=>c.status===kfilter);
@@ -231,7 +231,7 @@
     App.toast(ok?'Marked as received. The member sees it as paid.':'Receipt rejected. The member was notified.');load();
   }
 
-  // ---------------- Payouts ----------------
+// ---------------- Payouts ----------------
   const openPay={};
   function drawPayouts(){
     const order={active:0,open:1,completed:2};
