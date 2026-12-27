@@ -5,12 +5,12 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet"/>
 <script src="https://cdn.tailwindcss.com/3.4.17"></script><script src="theme.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="config.js"></script><script src="app.js"></script>
+<script src="config.js"></script><script src="app.js"></script><script src="history.js?v=1"></script>
 <style>html,body{max-width:100%;overflow-x:hidden}</style>
 </head>
 <body class="invisible bg-surface font-body-md text-on-surface antialiased min-h-screen">
 <header id="hdr"></header>
-<main class="pt-16 pb-28 px-margin"><div id="view" class="flex flex-col gap-space-md pt-3"></div></main>
+<main class="pt-16 pb-28 px-margin"><div id="view" class="flex flex-col gap-space-md pt-3"></div><button type="button" onclick="FH.open()" class="press w-full h-12 mt-4 rounded-full bg-primary-container text-on-primary font-label-lg text-label-lg">Payment history</button></main>
 <nav id="nav"></nav>
 <div id="modal" class="fixed inset-0 z-[70] hidden items-end justify-center bg-inverse-surface/40 backdrop-blur-sm fade"><div id="sheet" class="sheet w-full max-w-md bg-surface-container-lowest rounded-t-[28px] p-margin pb-8 shadow-2xl max-h-[92vh] overflow-y-auto"></div></div>
 <input id="fCam" type="file" accept="image/*" capture="environment" class="hidden"/>
