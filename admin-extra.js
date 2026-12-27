@@ -3,7 +3,7 @@
 (function(){
   const $=id=>document.getElementById(id);
   const esc=s=>App.esc(s==null?'':String(s));
-  const ITEMS=[['groups','Groups','groups'],['users','Users','person_search'],['ids','ID checks','badge'],['receipts','Receipts','receipt_long'],['payouts','Payouts','payments'],['chats','Chats','forum'],['staff','Staff','admin_panel_settings'],['announce','Announce','campaign'],['remove','Delete user','person_remove']];
+  const ITEMS=[['groups','Groups','groups'],['users','Users','person_search'],['ids','ID checks','badge'],['receipts','Receipts','receipt_long'],['payouts','Payouts','payments'],['chats','Chats','forum'],['staff','Staff','admin_panel_settings'],['announce','Announce','campaign'],['remove','Delete user','person_remove'],['history','Payment history','history'],['backup','Download all data','download']];
   window.faPopups=true; // admin tools are built in here, so popups.js must not add them twice
   const card='rounded-xl bg-surface-container-lowest p-space-md shadow-[0_4px_20px_-2px_rgba(15,23,42,0.05)]';
   const inp='class="w-full h-12 px-4 rounded-xl bg-surface-container-low text-on-surface font-body-md text-body-md outline-none focus:ring-2 focus:ring-primary-container"';
@@ -25,12 +25,14 @@
 
   function go(k){
     cur=k;close();
-    const native=document.querySelector('#tabs [data-t="'+(['users','staff','announce','remove'].includes(k)?'groups':k)+'"]');
+    const native=document.querySelector('#tabs [data-t="'+(['users','staff','announce','remove','history','backup'].includes(k)?'groups':k)+'"]');
     if(native)native.click();
     if(k==='users')users();
     if(k==='staff')staff();
     if(k==='announce')announce();
     if(k==='remove')removeUser();
+    if(k==='history'){const b=$('body');b.innerHTML='<div class="flex flex-col gap-3"></div>';FH.render(b.firstChild)}
+    if(k==='backup')backupPage();
     paint();window.scrollTo(0,0);
   }
 
@@ -118,6 +120,19 @@
       $('at').value='';$('ab').value='';$('am').textContent='';App.toast('Announcement posted.');history();
     };
     history();
+  }
+
+  async function backupPage(){
+    const body=$('body');
+    const o=await sb.rpc('fa_is_owner');
+    if(cur!=='backup')return;
+    if(o.data!==true){body.innerHTML='<div class="'+card+'">Only the owner can download all data.</div>';return}
+    body.innerHTML='<div class="'+card+' flex flex-col gap-3"><p class="font-body-md text-body-md">Saves user details, ID documents and receipts in one ZIP file. It holds private information, so keep it somewhere locked.</p><button id="bk" class="press h-12 rounded-full bg-primary-container text-on-primary font-label-lg text-label-lg" type="button">Download all data</button><p id="bm" class="font-body-sm text-body-sm break-words"></p></div>';
+    $('bk').onclick=async()=>{
+      const b=$('bk'),m=$('bm');b.disabled=true;
+      try{await FH.backup(t=>m.textContent=t)}catch(e){m.textContent=e.message}
+      b.disabled=false;
+    };
   }
 
   // ---------------- Delete user ----------------
