@@ -1,5 +1,7 @@
 /* Welcome pop-up, announcements and admin posting. Loaded by config.js */
 (function () {
+  if (window.faPopups) return;
+  window.faPopups = true;
   const page = (location.pathname.split("/").pop() || "home").replace(".html", "");
   if (page === "admin") {
     const m = document.createElement("meta"); m.name = "robots"; m.content = "noindex, nofollow"; document.head.appendChild(m);
@@ -78,14 +80,48 @@
     });
   }
 
+  async function removeUser() {
+    const { wrap, card } = box("Delete a user", "This permanently removes the account and its records.");
+    const q = el("input", FIELD); q.placeholder = "Search name or email";
+    const list = el("div", "display:flex;flex-direction:column;gap:8px");
+    const close = el("button", BTN + "background:#eef1ef;color:#0A0F0C", "Close");
+    close.onclick = () => wrap.remove();
+    card.append(q, list, close);
+    const { data, error } = await sb.rpc("admin_user_list");
+    if (error) { list.textContent = error.message; return; }
+    const draw = () => {
+      const term = q.value.toLowerCase();
+      list.replaceChildren();
+      data.filter(u => u.email && (u.full_name + " " + u.email).toLowerCase().includes(term)).forEach(u => {
+        const b = el("button", "text-align:left;padding:10px;border:1.5px solid #cfd6d1;border-radius:12px;background:#fff;color:#0A0F0C;overflow-wrap:anywhere", (u.full_name || "Member") + " (" + u.email + ")");
+        b.onclick = async () => {
+          if (prompt("Delete " + u.email + " forever? Type DELETE to confirm.") !== "DELETE") return;
+          b.disabled = true;
+          const r = await sb.rpc("admin_delete_user", { p_email: u.email });
+          if (r.error) { alert(r.error.message); b.disabled = false; return; }
+          data.splice(data.indexOf(u), 1); draw(); App.toast("User deleted.");
+        };
+        list.append(b);
+      });
+    };
+    q.oninput = draw; draw();
+  }
+
   const start = async () => {
     const { data: { session } } = await sb.auth.getSession();
     if (!session) return;
     if (page === "admin") {
-      const { data } = await sb.from("profiles").select("is_admin").eq("id", session.user.id).maybeSingle();
-      if (!data || !data.is_admin) return;
-      const f = el("button", GREEN + ";position:fixed;right:14px;bottom:calc(96px + env(safe-area-inset-bottom,0px));width:auto;padding:0 20px;z-index:80;box-shadow:0 8px 20px rgba(0,0,0,.3)", "Announce");
-      f.onclick = manage; document.body.append(f);
+      const timer = setInterval(() => {
+        const back = document.querySelector('#fm-drawer aside a');
+        if (!back) return;
+        clearInterval(timer);
+        [["Announce", manage], ["Delete user", removeUser]].forEach(([label, run]) => {
+          const item = el("button", BTN + "background:#eef1ef;color:" + (label === "Announce" ? "#0A0F0C" : "#ba1a1a"), label);
+          item.type = "button";
+          item.onclick = () => { document.getElementById("fm-drawer").classList.add("off"); run(); };
+          back.before(item);
+        });
+      }, 200);
       return;
     }
     await welcome(session.user);
