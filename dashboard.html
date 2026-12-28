@@ -104,7 +104,7 @@
     const info2=g=>{
       if(g.status==='open')return {c:'bg-surface-container-high text-on-surface-variant',ic:'hourglass_empty',t:'Waiting for members ('+g.member_count+'/'+g.max_members+')'};
       const cur=App.cur(g);
-      if(cur===0)return {c:'bg-primary-fixed text-primary',ic:'event',t:'Starts '+App.fmtDate(new Date(g.start_date+'T00:00:00'))};
+      if(cur===0)return {c:'bg-primary-fixed text-primary',ic:'event',t:'First payment due '+App.fmtDate(App.due(g,1))};
       const x=contribs.find(y=>y.group_id===g.id&&y.period===cur);
       if(x&&x.status==='confirmed'){
         const nx=cur<g.max_members?App.due(g,cur+1):null;
@@ -113,7 +113,7 @@
       if(x&&x.status==='submitted')return {c:'bg-primary-fixed text-primary',ic:'hourglass_top',t:'Checking payment…'};
       if(x&&x.status==='rejected')return {c:'bg-error-container text-on-error-container',ic:'error',t:'Receipt rejected. Upload again',alert:true};
       const d=App.daysTo(App.due(g,cur));
-      return {c:'bg-error-container text-on-error-container',ic:'schedule',t:d===0?'Payment due today':'Overdue by '+Math.abs(d)+' day'+(Math.abs(d)>1?'s':''),alert:true};
+      return {c:'bg-error-container text-on-error-container',ic:'schedule',t:d===0?'Payment due today':d>0?'Pay now · due in '+d+' day'+(d>1?'s':''):'Overdue by '+Math.abs(d)+' day'+(Math.abs(d)>1?'s':''),alert:true};
     };
     const first=mine.map(g=>({g,i:info2(g)})).find(x=>x.i.alert);
     if(first)nz.insertAdjacentHTML('afterbegin','<a href="group.html?id='+first.g.id+'" class="rise press flex items-center gap-3 rounded-xl bg-error-container text-on-error-container p-3.5" style="--i:1"><span class="material-symbols-outlined text-[26px]">notification_important</span><div class="flex-1"><p class="font-label-lg text-label-lg">'+App.esc(first.i.t)+'</p><p class="font-body-sm text-body-sm">'+App.esc(first.g.title)+' · '+App.money(turnAmt(first.g))+'. Tap to pay and upload your receipt.</p></div><span class="material-symbols-outlined">chevron_right</span></a>');
