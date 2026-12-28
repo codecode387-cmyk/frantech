@@ -125,6 +125,16 @@ async function tryBio(){
 $("bioBtn").onclick=tryBio;
 $("usePw").onclick=()=>{$("bioBox").classList.add("hide");$("loginBox").classList.remove("hide")};
 (async()=>{
+  // Email confirmation link: verify it right here
+  const q=new URLSearchParams(location.search),token_hash=q.get("token_hash");
+  if(token_hash){
+    history.replaceState(null,"",location.pathname);
+    say("msg","Confirming your email…",true);
+    const {error}=await sb.auth.verifyOtp({token_hash,type:q.get("type")||"email"});
+    if(error)return fail("This link has expired or was already used. Try logging in.");
+    sessionStorage.setItem("frantech_unlocked","1");say("msg","Email confirmed. Taking you in…",true);
+    return enter();
+  }
   const {data:{session}}=await sb.auth.getSession();
   if(!session)return;
   if(await bio.supported()&&bio.enabledFor(session.user.id)){
