@@ -102,6 +102,6 @@ $("f").onsubmit=async e=>{
   const {data,error}=await sb.auth.signUp({email,password,options:{data:{full_name:name,phone,terms_version:Legal.VERSION,terms_accepted_at:Legal.acceptedAt()||new Date().toISOString()}}});
   if(error){b.disabled=false;b.textContent="Create account";return fail(/already registered/i.test(error.message)?"This email already has an account. Log in instead.":error.message)}
   if(data.session){sessionStorage.setItem("frantech_unlocked","1");try{await sb.rpc("claim_staff_invite")}catch(e){}say("Account created. Taking you in…",true);setTimeout(()=>location.href="dashboard.html",700)}
-  else{say("Account created. Log in to continue.",true);setTimeout(()=>location.href="login.html",1200)}
+  else{say("Account created. Check your email, tap the confirmation link, then log in.",true);setTimeout(()=>location.href="login.html",5000)}
 };
 </script></body></html>
