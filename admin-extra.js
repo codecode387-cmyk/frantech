@@ -209,7 +209,7 @@
           res=m.data;
         }
         if(existed)say('That email already had an account, so its password was NOT changed. It now has admin access.',true);
-        else if(r.data&&r.data.session===null&&!existed)say('Account created, but Supabase wants the email confirmed first. Turn off "Confirm email" in Supabase > Authentication > Providers > Email, then try again with a new email.',false);
+        else if(r.data&&r.data.session===null&&!existed)say('Staff account created. They must tap the confirmation link sent to their email before logging in.',true);
         else say('Staff account created. Give them the email and password.',true);
         App.toast(existed?'Admin access given.':'Staff account created.');
         setTimeout(()=>{if(cur==='staff')staff()},1800);
