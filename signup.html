@@ -51,6 +51,7 @@ input:focus{border-color:var(--g);box-shadow:0 0 0 3px rgba(11,143,69,.2)}
   <div class="toast"><i>&#10003;</i><span>Cash out successful<small>&#8358;250,000 received</small></span></div>
 </section>
 <section class="sheet">
+ <div id="formBox">
   <h1>Create your account</h1><p class="sub">Join a savings circle with people you trust.</p>
   <div class="social">
     <button class="sbtn" id="gBtn" type="button"><svg viewBox="0 0 24 24"><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5a5.6 5.6 0 0 1-2.4 3.7v3h3.9c2.3-2.1 3.5-5.2 3.5-8.9z"/><path fill="#34A853" d="M12 24c3.2 0 6-1.1 7.9-2.9l-3.9-3c-1.1.7-2.4 1.2-4 1.2-3.1 0-5.7-2.1-6.6-4.9H1.4v3.1A12 12 0 0 0 12 24z"/><path fill="#FBBC05" d="M5.4 14.4a7.2 7.2 0 0 1 0-4.8V6.5H1.4a12 12 0 0 0 0 11z"/><path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4A12 12 0 0 0 1.4 6.5l4 3.1C6.3 6.9 8.9 4.8 12 4.8z"/></svg>Continue with Google</button>
@@ -66,6 +67,17 @@ input:focus{border-color:var(--g);box-shadow:0 0 0 3px rgba(11,143,69,.2)}
     <button class="primary" id="go">Create account</button>
   </form>
   <p class="foot">Already have an account? <a href="login.html">Log in</a></p>
+ </div>
+ <div id="checkBox" class="hide" style="text-align:center">
+  <div aria-hidden="true" style="font-size:52px">&#9993;&#65039;</div>
+  <h1>Check your email</h1>
+  <p class="sub">We sent a confirmation link to <strong id="sentTo" style="overflow-wrap:anywhere"></strong>. Open your email and tap the link to finish creating your account.</p>
+  <p class="sub">Not there? Check your Spam and Promotions folders.</p>
+  <p class="msg" id="rmsg" role="status"></p>
+  <button class="primary" id="resend" type="button" style="width:100%">Send the email again</button>
+  <p class="foot"><a href="signup.html">Use a different email</a></p>
+  <p class="foot">Already confirmed? <a href="login.html">Log in</a></p>
+ </div>
 </section>
 </main>
 <script>
@@ -75,6 +87,16 @@ function fail(t){say(t);const f=$("f");f.classList.remove("shake");void f.offset
 const NEED_TERMS="You need to read and accept the Terms and Privacy Policy to create an account.";
 $("eye").onclick=()=>{const p=$("pass"),s=p.type==="password";p.type=s?"text":"password";$("eye").textContent=s?"Hide":"Show"};
 Legal.bind();
+const CONFIRM_URL=location.origin+"/login.html";
+let sentEmail="";
+function wait(){const b=$("resend");let n=60;b.disabled=true;b.textContent="Send again in 60s";const t=setInterval(()=>{n--;b.textContent="Send again in "+n+"s";if(n<=0){clearInterval(t);b.disabled=false;b.textContent="Send the email again"}},1000)}
+function showCheck(email){sentEmail=email;$("sentTo").textContent=email;$("formBox").classList.add("hide");$("checkBox").classList.remove("hide");window.scrollTo(0,0);wait()}
+$("resend").onclick=async()=>{
+  const m=$("rmsg");$("resend").disabled=true;
+  const {error}=await sb.auth.resend({type:"signup",email:sentEmail,options:{emailRedirectTo:CONFIRM_URL}});
+  m.textContent=error?error.message:"Email sent again.";m.className="msg "+(error?"err":"ok");
+  wait();
+};
 sb.auth.getSession().then(({data})=>{if(data.session)location.replace("login.html")});
 
 // Google sign-in: the pop-up comes first, then the provider sends the person back to login.html, which lets them in
@@ -99,9 +121,10 @@ $("f").onsubmit=async e=>{
   // the Terms + Privacy pop-up: they must read to the end and tap "I understand and agree"
   if(!(await Legal.open({mode:"accept"})))return fail(NEED_TERMS);
   const b=$("go");b.disabled=true;b.textContent="Creating account…";
-  const {data,error}=await sb.auth.signUp({email,password,options:{data:{full_name:name,phone,terms_version:Legal.VERSION,terms_accepted_at:Legal.acceptedAt()||new Date().toISOString()}}});
+  const {data,error}=await sb.auth.signUp({email,password,options:{emailRedirectTo:CONFIRM_URL,data:{full_name:name,phone,terms_version:Legal.VERSION,terms_accepted_at:Legal.acceptedAt()||new Date().toISOString()}}});
   if(error){b.disabled=false;b.textContent="Create account";return fail(/already registered/i.test(error.message)?"This email already has an account. Log in instead.":error.message)}
   if(data.session){sessionStorage.setItem("frantech_unlocked","1");try{await sb.rpc("claim_staff_invite")}catch(e){}say("Account created. Taking you in…",true);setTimeout(()=>location.href="dashboard.html",700)}
-  else{say("Account created. Check your email, tap the confirmation link, then log in.",true);setTimeout(()=>location.href="login.html",5000)}
+  else if(data.user&&data.user.identities&&data.user.identities.length===0){b.disabled=false;b.textContent="Create account";fail("This email already has an account. Log in instead, or use Forgot password.")}
+  else showCheck(email);
 };
 </script></body></html>
