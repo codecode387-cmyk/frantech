@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "com.frantechajo.app",
+        "sha256_cert_fingerprints": ["34:5D:6A:A9:58:33:E8:88:A2:5D:36:89:85:D9:77:F2:37:C8:4C:E2:AC:2D:4B:86:89:2D:B5:01:22:56:F6:39"]
+      }
+    }]
