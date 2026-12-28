@@ -66,8 +66,11 @@ const App={
   avatarHTML(p){return p&&p.avatar_path?'<img alt="" class="w-full h-full object-cover" src="'+this.esc(this.avatarUrl(p.avatar_path))+'"/>':this.esc(this.initials(p&&p.full_name))},
   // ---- schedule maths (Nigeria time) ----
   today(){return new Date(new Date().toLocaleDateString('en-CA',{timeZone:'Africa/Lagos'})+'T00:00:00')},
-  due(g,k){const s=this.sc(g);return this.addInterval(new Date(g.start_date+'T00:00:00'),s.payout_every,s.payout_unit,k-1)},
-  cur(g){if(!g.start_date||g.status==='open')return 0;const t=this.today();let c=0;for(let k=1;k<=g.max_members;k++){if(this.due(g,k)<=t)c=k;else break}return c},
+  // day 1 = the day the admin starts the group; payment is due on the LAST day of each period
+  due(g,k){const s=this.sc(g),d=this.addInterval(new Date(g.start_date+'T00:00:00'),s.payout_every,s.payout_unit,k);d.setDate(d.getDate()-1);return d},
+  // "pay now" and reminders open 2 days before (weekly = from day 5)
+  opens(g,k){const s=this.sc(g),d=this.due(g,k);d.setDate(d.getDate()-Math.min(2,s.payout_every*this.unitDays[s.payout_unit]-1));return d},
+  cur(g){if(!g.start_date||g.status==='open')return 0;const t=this.today();let c=0;for(let k=1;k<=g.max_members;k++){if(this.opens(g,k)<=t)c=k;else break}return c},
   fmtDate:d=>d.toLocaleDateString('en-NG',{day:'numeric',month:'short',year:'numeric'}),
   daysTo(d){return Math.round((d-this.today())/86400000)},
   ago(t){const s=(Date.now()-new Date(t))/1000;if(s<60)return 'just now';if(s<3600)return Math.floor(s/60)+'m ago';if(s<86400)return Math.floor(s/3600)+'h ago';return Math.floor(s/86400)+'d ago'},
