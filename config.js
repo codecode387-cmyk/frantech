@@ -17,7 +17,7 @@
   d.style.visibility = "visible";
   document.documentElement.appendChild(d);
 
-  const start = Date.now(), min = first ? 900 : 0;
+  const start = Date.now(), min = first ? 300 : 0;
   const hide = () => { d.classList.add("out"); setTimeout(() => d.remove(), 400); };
   const wait = setInterval(() => {
     const ready = document.readyState !== "loading" && document.body && !document.body.classList.contains("invisible");
