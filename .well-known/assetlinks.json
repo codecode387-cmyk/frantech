@@ -1,8 +1,11 @@
 [{
-      "relation": ["delegate_permission/common.handle_all_urls"],
-      "target": {
-        "namespace": "android_app",
-        "package_name": "com.frantechajo.app",
-        "sha256_cert_fingerprints": ["34:5D:6A:A9:58:33:E8:88:A2:5D:36:89:85:D9:77:F2:37:C8:4C:E2:AC:2D:4B:86:89:2D:B5:01:22:56:F6:39"]
-      }
-    }]
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "com.frantechajo.app",
+    "sha256_cert_fingerprints": [
+      "34:5D:6A:A9:58:33:E8:88:A2:5D:36:89:85:D9:77:F2:37:C8:4C:E2:AC:2D:4B:86:89:2D:B5:01:22:56:F6:39",
+      "EE:E4:EF:E2:A9:26:90:D7:AF:5D:B3:1A:85:1A:6F:4C:3D:25:8F:E7:C1:F4:07:A6:57:E4:19:55:37:92:EE:99"
+    ]
+  }
+}]
